@@ -28,15 +28,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.List;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class AuctionService {
-
-    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
     private final AuctionRepository auctionRepository;
     private final MemberRepository memberRepository;
@@ -129,7 +126,8 @@ public class AuctionService {
     }
 
     //참가 중: 지금 방에 있거나, OPEN 이후 참가자 명단에 있고 퇴장 명단에는 없는 경우 (연결이 끊긴 참가자 포함)
-    private boolean isAttending(Auction auction, Long memberId) {
+    //퇴장과 PUBLIC 입찰이 같은 기준을 쓴다.
+    public boolean isAttending(Auction auction, Long memberId) {
         Long auctionId = auction.getId();
         if (participantRegistry.find(auctionId, memberId) != null) return true;
         if (auction.getStatus() != AuctionStatus.OPEN) return false;
@@ -139,7 +137,7 @@ public class AuctionService {
     }
 
     private void validateReadyStartTime(LocalDateTime readyStartTime) {
-        if (!readyStartTime.isAfter(LocalDateTime.now(KST))) {
+        if (!readyStartTime.isAfter(LocalDateTime.now())) {
             log.warn("현재 시각 이전의 경매 입장 시작 시각 - readyStartTime: {}", readyStartTime);
             throw new CustomException(ErrorCode.INVALID_READY_START_TIME);
         }
