@@ -32,4 +32,11 @@ public class BankProduct extends BaseEntity {
 
     @Column(name = "duration_days", nullable = false)
     private int durationDays;
+
+    //최소/최대 예치 가능 금액 (가입 시 예치금 검증에 사용)
+    @Column(name = "min_deposit", nullable = false)
+    private Long minDeposit;
+
+    @Column(name = "max_deposit", nullable = false)
+    private Long maxDeposit;
 }
