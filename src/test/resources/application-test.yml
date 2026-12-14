@@ -4,6 +4,8 @@ spring:
   jpa:
     hibernate:
       ddl-auto: create-drop
+  flyway:
+    enabled: false
 jwt:
   secret: moamoa-test-profile-secret-key-0123456789-abcdefghij
 

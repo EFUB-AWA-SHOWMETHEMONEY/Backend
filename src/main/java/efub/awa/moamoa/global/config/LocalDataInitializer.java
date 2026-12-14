@@ -1,8 +1,6 @@
 package efub.awa.moamoa.global.config;
 
 import efub.awa.moamoa.item.entity.Inventory;
-import efub.awa.moamoa.item.entity.Item;
-import efub.awa.moamoa.item.enums.ItemGrade;
 import efub.awa.moamoa.item.repository.InventoryRepository;
 import efub.awa.moamoa.item.repository.ItemRepository;
 import efub.awa.moamoa.member.entity.Member;
@@ -13,15 +11,12 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
-//local 환경 테스트용 데이터. ddl-auto가 create라 매 기동 시 DB가 비어 있는 상태로 시작한다
+//local 환경 테스트용 데이터. 스키마와 아이템은 Flyway가 관리하고, 여기서는 없는 테스트 회원과 인벤토리만 채운다
 @Slf4j
 @Component
 @Profile("local")
@@ -37,38 +32,17 @@ public class LocalDataInitializer implements CommandLineRunner {
     private static final int TEST_AGE = 20;
     private static final long TEST_CAPITAL = 100000L;
 
-    //memberId를 키에 포함하는 Redis 데이터 (DB 재생성 시 다른 회원을 가리키게 되므로 함께 비운다)
-    //[변경 내용] 경매 입장 명단(auction:participants:*, auction:left:*)을 정리 대상에 추가했다.
-    //[변경 이유] 경매 id도 DB 재생성 시 1부터 다시 시작해서, 이전 실행의 명단이 남아 있으면 새 경매의 입장 판단이 꼬인다.
-    private static final List<String> MEMBER_SCOPED_KEY_PATTERNS = List.of("refresh:*", "attendance:*", "auction:*");
-
     private final MemberRepository memberRepository;
     private final ItemRepository itemRepository;
     private final InventoryRepository inventoryRepository;
     private final MemberService memberService;
     private final PasswordEncoder passwordEncoder;
-    private final StringRedisTemplate redisTemplate;
 
     @Override
     public void run(String... args) {
-        clearMemberScopedRedisKeys();
         initSelfLoginMember();
         initPlazaTestMembers();
-        initTestItems();
         initTestInventory();
-    }
-
-    //DB가 매 기동 시 재생성되면서 auto_increment도 1부터 다시 시작한다.
-    //남아 있는 refresh 토큰/출석 기록은 엉뚱한 회원에게 적용되므로 비운다.
-    //keys()는 운영에서 쓸 명령이 아니지만 local 데이터 규모에서는 문제되지 않는다.
-    private void clearMemberScopedRedisKeys() {
-        Set<String> keys = new HashSet<>();
-        MEMBER_SCOPED_KEY_PATTERNS.forEach(pattern -> keys.addAll(redisTemplate.keys(pattern)));
-
-        if (keys.isEmpty()) return;
-
-        redisTemplate.delete(keys);
-        log.info("local Redis 키 {}개 정리 완료", keys.size());
     }
 
     //로그인 가능한 계정 (Member + SelfMember)
@@ -115,21 +89,7 @@ public class LocalDataInitializer implements CommandLineRunner {
         }
     }
 
-    //아이템 조회/인벤토리 테스트용 아이템 (등급별, 판매 중/비판매 포함)
-    private void initTestItems() {
-        if (itemRepository.count() > 0) return;
-
-        itemRepository.saveAll(List.of(
-                item("기본 모자", 1000L, "누구나 쓰는 평범한 모자", ItemGrade.NORMAL, true),
-                item("기본 티셔츠", 1500L, "편하게 입는 흰색 티셔츠", ItemGrade.NORMAL, true),
-                item("반짝이 선글라스", 8000L, "햇빛을 막아주는 반짝이는 선글라스", ItemGrade.UNIQUE, true),
-                item("황금 지갑", 20000L, "돈이 잘 모인다는 황금빛 지갑", ItemGrade.UNIQUE, true),
-                item("전설의 왕관", 100000L, "단 하나뿐인 전설의 왕관", ItemGrade.LEGENDARY, true),
-                item("비매품 트로피", 50000L, "이벤트 보상으로만 얻을 수 있는 트로피", ItemGrade.LEGENDARY, false)));
-        log.info("local 테스트 아이템 생성 완료");
-    }
-
-    //member1 인벤토리: 키워드 검색 테스트용 ("기본" -> 2건, "모자" -> 1건, "황금" -> 1건), 기본 모자는 장착 상태
+    //member1 인벤토리: 인벤토리 조회 테스트용, 밀짚모자는 장착 상태
     private void initTestInventory() {
         if (inventoryRepository.count() > 0) return;
 
@@ -139,27 +99,17 @@ public class LocalDataInitializer implements CommandLineRunner {
             return;
         }
 
-        List<String> ownedNames = List.of("기본 모자", "기본 티셔츠", "반짝이 선글라스", "황금 지갑");
+        List<String> ownedCodes = List.of("hat-straw", "glasses-round", "glasses-sun", "ribbon-bow");
         List<Inventory> inventories = itemRepository.findAll().stream()
-                .filter(item -> ownedNames.contains(item.getName()))
+                .filter(item -> ownedCodes.contains(item.getItemCode()))
                 .map(item -> Inventory.builder()
                         .member(member)
                         .item(item)
                         .quantity(1L)
-                        .isEquipped(item.getName().equals("기본 모자"))
+                        .isEquipped(item.getItemCode().equals("hat-straw"))
                         .build())
                 .toList();
         inventoryRepository.saveAll(inventories);
         log.info("local 테스트 인벤토리 생성 완료 - memberId: {}, {}개", member.getId(), inventories.size());
-    }
-
-    private Item item(String name, Long price, String description, ItemGrade grade, boolean forSale) {
-        return Item.builder()
-                .name(name)
-                .price(price)
-                .description(description)
-                .grade(grade)
-                .forSale(forSale)
-                .build();
     }
 }
