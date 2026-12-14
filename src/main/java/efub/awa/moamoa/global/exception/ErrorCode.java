@@ -77,6 +77,9 @@ public enum ErrorCode {
     BID_TOO_LOW(400, "입찰가가 너무 낮습니다."),
     ALREADY_HIGHEST_BIDDER(409, "이미 최고가 입찰자입니다."),
 
+    //Trade
+    SELF_TRADE_NOT_ALLOWED(400, "본인에게는 거래를 요청할 수 없습니다."),
+
     //Item
     ITEM_NOT_FOUND(404, "존재하지 않는 아이템입니다."),
     ITEM_NOT_FOR_SALE(400, "상점에서 판매하지 않는 아이템입니다."),
