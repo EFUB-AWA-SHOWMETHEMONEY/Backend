@@ -5,6 +5,7 @@ import efub.awa.moamoa.global.exception.ErrorCode;
 import efub.awa.moamoa.member.entity.Member;
 import efub.awa.moamoa.member.repository.MemberRepository;
 import efub.awa.moamoa.notification.dto.response.NotificationListResponse;
+import efub.awa.moamoa.notification.dto.response.NotificationReadResponse;
 import efub.awa.moamoa.notification.dto.response.NotificationResponse;
 import efub.awa.moamoa.notification.dto.response.NotificationSettingResponse;
 import efub.awa.moamoa.notification.entity.Notification;
@@ -45,6 +46,34 @@ public class NotificationService {
         return NotificationListResponse.of(unreadCount, notifications.stream()
                 .map(NotificationResponse::from)
                 .toList());
+    }
+
+    //알림 한 건을 읽음 처리한다. 이미 읽은 알림이어도 에러 없이 성공한다. (멱등)
+    //만료된 알림(삭제 처리되었거나 30일이 지난 알림)은 목록에 보이지 않으므로 없는 알림으로 본다. (404)
+    //검사 순서: 존재 여부(404) -> 본인 알림 여부(403)
+    @Transactional
+    public NotificationReadResponse readNotification(Long memberId, Long notificationId) {
+        LocalDateTime threshold = LocalDateTime.now().minusDays(NotificationPolicy.EXPIRE_DAYS);
+
+        Notification notification = notificationRepository.findById(notificationId)
+                .filter(n -> !n.isExpired() && !n.getCreatedAt().isBefore(threshold))
+                .orElseThrow(() -> {
+                    log.warn("존재하지 않거나 만료된 알림 읽음 처리 - memberId: {}, notificationId: {}", memberId, notificationId);
+                    return new CustomException(ErrorCode.NOTIFICATION_NOT_FOUND);
+                });
+
+        if (!notification.getMember().getId().equals(memberId)) {
+            log.warn("다른 회원의 알림 읽음 처리 시도 - memberId: {}, notificationId: {}", memberId, notificationId);
+            throw new CustomException(ErrorCode.FORBIDDEN_NOTIFICATION_RIGHT);
+        }
+
+        notification.markAsRead();
+
+        //개수 조회 쿼리를 실행하기 전에 변경이 DB에 반영(flush)되므로, 방금 읽은 알림은 안 읽은 개수에서 빠진다.
+        int unreadCount = (int) notificationRepository.countUnreadActiveByMemberId(memberId, threshold);
+
+        log.info("알림 읽음 처리 성공 - memberId: {}, notificationId: {}, unreadCount: {}", memberId, notificationId, unreadCount);
+        return NotificationReadResponse.of(notification.getId(), unreadCount);
     }
 
     //알림 수신 여부(헤더 배지 표시 여부)를 변경한다. 값만 저장하며, 알림 생성·목록 조회에는 쓰이지 않는다.

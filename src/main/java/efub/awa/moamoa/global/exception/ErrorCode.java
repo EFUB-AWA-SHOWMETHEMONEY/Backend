@@ -83,6 +83,10 @@ public enum ErrorCode {
     FORBIDDEN_TRADE_UPDATE_RIGHT(403, "해당 거래에 대한 권한이 없습니다."),
     ALREADY_ENDED_TRADE(400, "이미 종료된 거래입니다."),
 
+    //Notification
+    NOTIFICATION_NOT_FOUND(404, "존재하지 않는 알림입니다."),
+    FORBIDDEN_NOTIFICATION_RIGHT(403, "해당 알림에 대한 권한이 없습니다."),
+
     //Item
     ITEM_NOT_FOUND(404, "존재하지 않는 아이템입니다."),
     ITEM_NOT_FOR_SALE(400, "상점에서 판매하지 않는 아이템입니다."),

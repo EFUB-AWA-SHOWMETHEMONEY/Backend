@@ -58,4 +58,9 @@ public class Notification extends BaseEntity {
         this.expired = false;
         this.read = false;
     }
+
+    //읽음 처리. 이미 읽은 알림이어도 문제없다.
+    public void markAsRead() {
+        this.read = true;
+    }
 }

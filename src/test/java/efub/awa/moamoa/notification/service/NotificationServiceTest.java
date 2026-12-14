@@ -6,6 +6,7 @@ import efub.awa.moamoa.member.entity.Member;
 import efub.awa.moamoa.member.enums.MemberType;
 import efub.awa.moamoa.member.repository.MemberRepository;
 import efub.awa.moamoa.notification.dto.response.NotificationListResponse;
+import efub.awa.moamoa.notification.dto.response.NotificationReadResponse;
 import efub.awa.moamoa.notification.dto.response.NotificationSettingResponse;
 import efub.awa.moamoa.notification.entity.Notification;
 import efub.awa.moamoa.notification.enums.NotificationType;
@@ -308,5 +309,109 @@ class NotificationServiceTest {
         service.createNotification(MEMBER, NotificationType.AUCTION, "알림 OFF여도 저장");
 
         assertThat(savedNotification().getContent()).isEqualTo("알림 OFF여도 저장");
+    }
+
+
+    // ---------- 읽음 처리 ----------
+
+    private static final long OWNER = MEMBER;
+    private static final long OTHER = 99L;
+
+    //소유자가 ownerId인 알림을 만들고, findById로 조회되게 한다.
+    private Notification ownedNotification(long id, long ownerId, boolean read, boolean expired, LocalDateTime createdAt) {
+        Member owner = mock(Member.class);
+        when(owner.getId()).thenReturn(ownerId);
+        Notification notification = Notification.builder()
+                .member(owner)
+                .content("내용")
+                .type(NotificationType.AUCTION)
+                .build();
+        ReflectionTestUtils.setField(notification, "id", id);
+        ReflectionTestUtils.setField(notification, "read", read);
+        ReflectionTestUtils.setField(notification, "expired", expired);
+        ReflectionTestUtils.setField(notification, "createdAt", createdAt);
+        when(notificationRepository.findById(id)).thenReturn(Optional.of(notification));
+        return notification;
+    }
+
+    private void assertErrorCode(Runnable call, ErrorCode expected) {
+        assertThatThrownBy(call::run)
+                .isInstanceOf(CustomException.class)
+                .extracting(e -> ((CustomException) e).getErrorCode())
+                .isEqualTo(expected);
+    }
+
+    @Test
+    @DisplayName("읽음 처리: 안 읽은 알림을 읽음으로 바꾸고, 갱신된 unreadCount를 반환한다")
+    void readNotification_success() {
+        Notification notification = ownedNotification(55L, OWNER, false, false, LocalDateTime.now().minusHours(1));
+        when(notificationRepository.countUnreadActiveByMemberId(eq(OWNER), any(LocalDateTime.class))).thenReturn(1L);
+
+        NotificationReadResponse response = service.readNotification(OWNER, 55L);
+
+        assertThat(notification.isRead()).isTrue();
+        assertThat(response.notificationId()).isEqualTo(55L);
+        assertThat(response.isRead()).isTrue();
+        assertThat(response.unreadCount()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("읽음 처리: 이미 읽은 알림에 다시 호출해도 에러 없이 성공한다 (멱등)")
+    void readNotification_idempotent() {
+        Notification notification = ownedNotification(55L, OWNER, true, false, LocalDateTime.now().minusHours(1));
+        when(notificationRepository.countUnreadActiveByMemberId(eq(OWNER), any(LocalDateTime.class))).thenReturn(0L);
+
+        NotificationReadResponse response = service.readNotification(OWNER, 55L);
+
+        assertThat(notification.isRead()).isTrue();
+        assertThat(response.isRead()).isTrue();
+        assertThat(response.unreadCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("읽음 처리: 없는 알림이면 NOTIFICATION_NOT_FOUND")
+    void readNotification_notFound() {
+        assertErrorCode(() -> service.readNotification(OWNER, 404L), ErrorCode.NOTIFICATION_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("읽음 처리: 삭제 처리(expired=true)된 알림이면 NOTIFICATION_NOT_FOUND, 상태는 바뀌지 않는다")
+    void readNotification_expiredFlag() {
+        Notification notification = ownedNotification(55L, OWNER, false, true, LocalDateTime.now().minusHours(1));
+
+        assertErrorCode(() -> service.readNotification(OWNER, 55L), ErrorCode.NOTIFICATION_NOT_FOUND);
+        assertThat(notification.isRead()).isFalse();
+        verify(notificationRepository, never()).countUnreadActiveByMemberId(anyLong(), any());
+    }
+
+    @Test
+    @DisplayName("읽음 처리: 생성된 지 30일이 지난 알림이면 NOTIFICATION_NOT_FOUND, 29일 된 알림은 읽음 처리된다")
+    void readNotification_thirtyDays() {
+        Notification old = ownedNotification(1L, OWNER, false, false, LocalDateTime.now().minusDays(31));
+        Notification recent = ownedNotification(2L, OWNER, false, false, LocalDateTime.now().minusDays(29));
+        when(notificationRepository.countUnreadActiveByMemberId(eq(OWNER), any(LocalDateTime.class))).thenReturn(0L);
+
+        assertErrorCode(() -> service.readNotification(OWNER, 1L), ErrorCode.NOTIFICATION_NOT_FOUND);
+        service.readNotification(OWNER, 2L);
+
+        assertThat(old.isRead()).isFalse();
+        assertThat(recent.isRead()).isTrue();
+    }
+
+    @Test
+    @DisplayName("읽음 처리: 다른 회원의 알림이면 FORBIDDEN_NOTIFICATION_RIGHT, 읽음 처리되지 않는다")
+    void readNotification_forbidden() {
+        Notification notification = ownedNotification(55L, OTHER, false, false, LocalDateTime.now().minusHours(1));
+
+        assertErrorCode(() -> service.readNotification(OWNER, 55L), ErrorCode.FORBIDDEN_NOTIFICATION_RIGHT);
+        assertThat(notification.isRead()).isFalse();
+    }
+
+    @Test
+    @DisplayName("읽음 처리: 다른 회원의 만료된 알림은 403이 아니라 404다 (존재 여부를 먼저 본다)")
+    void readNotification_otherMembersExpired() {
+        ownedNotification(55L, OTHER, false, true, LocalDateTime.now().minusHours(1));
+
+        assertErrorCode(() -> service.readNotification(OWNER, 55L), ErrorCode.NOTIFICATION_NOT_FOUND);
     }
 }
