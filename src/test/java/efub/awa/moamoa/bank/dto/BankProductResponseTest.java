@@ -1,5 +1,6 @@
 package efub.awa.moamoa.bank.dto;
 
+import efub.awa.moamoa.bank.dto.response.BankProductDetailResponse;
 import efub.awa.moamoa.bank.dto.response.BankProductListResponse;
 import efub.awa.moamoa.bank.dto.response.BankProductResponse;
 import efub.awa.moamoa.bank.entity.BankProduct;
@@ -37,5 +38,21 @@ class BankProductResponseTest {
 
         assertThat(list.bankProducts()).containsExactly(response);
         assertThat(list.totalCount()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("상세 응답에는 이자율(퍼센트 값), 기간, 설명, 최소·최대 예치금이 담긴다")
+    void detailFrom() {
+        BankProduct product = bankProduct(2L, "튼튼 예금", "0.0500", "목돈을 모으는 예금", 14, 1000, 10000);
+
+        BankProductDetailResponse response = BankProductDetailResponse.from(product);
+
+        assertThat(response.bankProductId()).isEqualTo(2L);
+        assertThat(response.productName()).isEqualTo("튼튼 예금");
+        assertThat(response.interestRate().toString()).isEqualTo("5");
+        assertThat(response.durationDays()).isEqualTo(14);
+        assertThat(response.description()).isEqualTo("목돈을 모으는 예금");
+        assertThat(response.minDeposit()).isEqualTo(1000L);
+        assertThat(response.maxDeposit()).isEqualTo(10000L);
     }
 }

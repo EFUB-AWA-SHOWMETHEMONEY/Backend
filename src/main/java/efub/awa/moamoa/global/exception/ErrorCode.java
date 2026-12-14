@@ -87,6 +87,9 @@ public enum ErrorCode {
     NOTIFICATION_NOT_FOUND(404, "존재하지 않는 알림입니다."),
     FORBIDDEN_NOTIFICATION_RIGHT(403, "해당 알림에 대한 권한이 없습니다."),
 
+    //Bank
+    BANK_PRODUCT_NOT_FOUND(404, "존재하지 않는 은행 상품입니다."),
+
     //Item
     ITEM_NOT_FOUND(404, "존재하지 않는 아이템입니다."),
     ITEM_NOT_FOR_SALE(400, "상점에서 판매하지 않는 아이템입니다."),
