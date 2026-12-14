@@ -1,8 +1,12 @@
 package efub.awa.moamoa.notification.service;
 
+import efub.awa.moamoa.global.exception.CustomException;
+import efub.awa.moamoa.global.exception.ErrorCode;
 import efub.awa.moamoa.member.entity.Member;
+import efub.awa.moamoa.member.enums.MemberType;
 import efub.awa.moamoa.member.repository.MemberRepository;
 import efub.awa.moamoa.notification.dto.response.NotificationListResponse;
+import efub.awa.moamoa.notification.dto.response.NotificationSettingResponse;
 import efub.awa.moamoa.notification.entity.Notification;
 import efub.awa.moamoa.notification.enums.NotificationType;
 import efub.awa.moamoa.notification.repository.NotificationRepository;
@@ -18,6 +22,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -232,5 +237,76 @@ class NotificationServiceTest {
         service.createNotification(MEMBER, NotificationType.AUCTION, "   ");
 
         verify(notificationRepository, never()).save(any(Notification.class));
+    }
+
+
+    // ---------- 알림 ON/OFF ----------
+
+    //실제 Member로 alarm 값이 바뀌는지 확인한다. (가입 직후 기본값은 true)
+    private Member realMember() {
+        Member member = Member.builder()
+                .name("나").nickname("setting").age(20).type(MemberType.SELF).capital(0L).build();
+        ReflectionTestUtils.setField(member, "id", MEMBER);
+        when(memberRepository.findById(MEMBER)).thenReturn(Optional.of(member));
+        return member;
+    }
+
+    @Test
+    @DisplayName("알림 ON/OFF: false로 요청하면 alarm이 false로 바뀌고 변경된 값을 반환한다")
+    void updateSetting_off() {
+        Member member = realMember();
+        assertThat(member.isAlarm()).isTrue();
+
+        NotificationSettingResponse response = service.updateSetting(MEMBER, false);
+
+        assertThat(member.isAlarm()).isFalse();
+        assertThat(response.memberId()).isEqualTo(MEMBER);
+        assertThat(response.enabled()).isFalse();
+    }
+
+    @Test
+    @DisplayName("알림 ON/OFF: OFF였던 회원이 true로 요청하면 다시 켜진다")
+    void updateSetting_on() {
+        Member member = realMember();
+        member.updateAlarm(false);
+
+        NotificationSettingResponse response = service.updateSetting(MEMBER, true);
+
+        assertThat(member.isAlarm()).isTrue();
+        assertThat(response.enabled()).isTrue();
+    }
+
+    @Test
+    @DisplayName("알림 ON/OFF: 같은 값을 다시 보내도 에러 없이 같은 결과를 반환한다 (멱등)")
+    void updateSetting_idempotent() {
+        Member member = realMember();
+
+        NotificationSettingResponse first = service.updateSetting(MEMBER, false);
+        NotificationSettingResponse second = service.updateSetting(MEMBER, false);
+
+        assertThat(member.isAlarm()).isFalse();
+        assertThat(second).isEqualTo(first);
+    }
+
+    @Test
+    @DisplayName("알림 ON/OFF: 회원이 없으면 MEMBER_NOT_FOUND")
+    void updateSetting_memberMissing() {
+        when(memberRepository.findById(MEMBER)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.updateSetting(MEMBER, false))
+                .isInstanceOf(CustomException.class)
+                .extracting(e -> ((CustomException) e).getErrorCode())
+                .isEqualTo(ErrorCode.MEMBER_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("알림 ON/OFF: 설정을 꺼도 알림 생성은 그대로 저장한다 (alarm 값과 무관)")
+    void createNotification_ignoresAlarmSetting() {
+        Member member = realMember();
+        member.updateAlarm(false);
+
+        service.createNotification(MEMBER, NotificationType.AUCTION, "알림 OFF여도 저장");
+
+        assertThat(savedNotification().getContent()).isEqualTo("알림 OFF여도 저장");
     }
 }

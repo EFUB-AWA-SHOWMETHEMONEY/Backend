@@ -1,9 +1,12 @@
 package efub.awa.moamoa.notification.service;
 
+import efub.awa.moamoa.global.exception.CustomException;
+import efub.awa.moamoa.global.exception.ErrorCode;
 import efub.awa.moamoa.member.entity.Member;
 import efub.awa.moamoa.member.repository.MemberRepository;
 import efub.awa.moamoa.notification.dto.response.NotificationListResponse;
 import efub.awa.moamoa.notification.dto.response.NotificationResponse;
+import efub.awa.moamoa.notification.dto.response.NotificationSettingResponse;
 import efub.awa.moamoa.notification.entity.Notification;
 import efub.awa.moamoa.notification.enums.NotificationType;
 import efub.awa.moamoa.notification.policy.NotificationPolicy;
@@ -42,6 +45,22 @@ public class NotificationService {
         return NotificationListResponse.of(unreadCount, notifications.stream()
                 .map(NotificationResponse::from)
                 .toList());
+    }
+
+    //알림 수신 여부(헤더 배지 표시 여부)를 변경한다. 값만 저장하며, 알림 생성·목록 조회에는 쓰이지 않는다.
+    //같은 값으로 다시 요청해도 에러 없이 성공한다. (멱등)
+    @Transactional
+    public NotificationSettingResponse updateSetting(Long memberId, boolean enabled) {
+        Member member = memberRepository.findById(memberId)
+                .orElseThrow(() -> {
+                    log.warn("존재하지 않는 회원의 알림 설정 변경 - memberId: {}", memberId);
+                    return new CustomException(ErrorCode.MEMBER_NOT_FOUND);
+                });
+
+        member.updateAlarm(enabled);
+
+        log.info("알림 설정 변경 성공 - memberId: {}, enabled: {}", memberId, enabled);
+        return NotificationSettingResponse.of(member.getId(), member.isAlarm());
     }
 
     //알림을 저장한다. 알림 이벤트 리스너가 원래 작업의 트랜잭션이 커밋된 뒤에 호출하므로 별도 트랜잭션(REQUIRES_NEW)으로 저장한다.
