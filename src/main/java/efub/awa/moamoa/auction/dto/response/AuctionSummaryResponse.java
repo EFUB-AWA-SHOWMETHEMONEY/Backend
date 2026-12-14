@@ -23,7 +23,7 @@ public record AuctionSummaryResponse(
 
     private static final String WITHDRAWN_NICKNAME = "탈퇴한 사용자";
 
-    public record ItemInfo(Long inventoryId, String itemName, String imageUrl) {
+    public record ItemInfo(Long inventoryId, String itemCode, String itemName, String imageUrl) {
     }
 
     public record OwnerInfo(Long memberId, String nickname) {
@@ -41,7 +41,7 @@ public record AuctionSummaryResponse(
                 .startPrice(auction.getStartPrice())
                 .readyStartTime(auction.getReadyStartTime())
                 .entryDeadline(auction.getEntryDeadline())
-                .itemInfo(new ItemInfo(auction.getInventory().getId(), item.getName(), s3ImageUrl))
+                .itemInfo(new ItemInfo(auction.getInventory().getId(), item.getItemCode(), item.getName(), s3ImageUrl))
                 .auctionOwner(toOwnerInfo(auction.getAuctionOwner()))
                 .build();
     }

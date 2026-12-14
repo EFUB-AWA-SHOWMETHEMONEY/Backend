@@ -1,9 +1,11 @@
 package efub.awa.moamoa.item.controller;
 
 import efub.awa.moamoa.global.common.response.ApiResponse;
+import efub.awa.moamoa.item.dto.request.InventoryEquipRequest;
 import efub.awa.moamoa.item.dto.response.InventoryListResponse;
 import efub.awa.moamoa.item.dto.response.InventoryResponse;
 import efub.awa.moamoa.item.service.InventoryService;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -37,10 +39,11 @@ public class InventoryController {
     }
 
     @PatchMapping("/{inventoryId}")
-    public ResponseEntity<ApiResponse<InventoryResponse>> equipInventoryItem(@AuthenticationPrincipal Long memberId, @PathVariable Long inventoryId) {
-        log.info ("인벤토리 장착/장착 해제 API - memberId: {}, inventoryId: {}", memberId, inventoryId);
+    public ResponseEntity<ApiResponse<InventoryResponse>> equipInventoryItem(@AuthenticationPrincipal Long memberId, @PathVariable Long inventoryId,
+                                                                             @Valid @RequestBody InventoryEquipRequest request) {
+        log.info ("인벤토리 장착/장착 해제 API - memberId: {}, inventoryId: {}, isEquipped: {}", memberId, inventoryId, request.isEquipped());
 
-        InventoryResponse response = inventoryService.toggleEquipped(memberId, inventoryId);
+        InventoryResponse response = inventoryService.changeEquipped(memberId, inventoryId, request.isEquipped());
         return ResponseEntity.ok(ApiResponse.success("아이템 장착/장착 해제 요청이 성공했습니다.", response));
     }
 

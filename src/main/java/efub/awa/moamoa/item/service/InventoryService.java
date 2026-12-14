@@ -47,7 +47,7 @@ public class InventoryService {
     }
 
     @Transactional
-    public InventoryResponse toggleEquipped(Long memberId, Long inventoryId) {
+    public InventoryResponse changeEquipped(Long memberId, Long inventoryId, boolean isEquipped) {
         Inventory inventory = getInventory(memberId, inventoryId);
         //수량이 0인 아이템(경매에 올려 소진됨)은 인벤토리에서 보이지 않으므로 장착 대상에서도 제외
         if (inventory.getQuantity() <= 0) {
@@ -58,15 +58,20 @@ public class InventoryService {
         //TODO: S3 이미지 수정 필요
         String s3ImageUrl = item.getImageUrl();
 
-        if (!inventory.isEquipped()) {
+        //이미 요청한 상태와 동일하면 변경 없이 현재 상태 반환
+        if (inventory.isEquipped() == isEquipped) {
+            return InventoryResponse.of(inventoryId, item, s3ImageUrl, inventory.isEquipped());
+        }
+
+        if (isEquipped) {
             //이미 장착한 아이템 해제
             findEquippedInventory(memberId).forEach(Inventory::toggleEquipped);
             inventory.toggleEquipped();
-            applicationEventPublisher.publishEvent(new ItemEquipmentChangeEvent(memberId, item.getId(), s3ImageUrl));
+            applicationEventPublisher.publishEvent(new ItemEquipmentChangeEvent(memberId, item.getId(), item.getItemCode(), s3ImageUrl));
         }
         else {
             inventory.toggleEquipped();
-            applicationEventPublisher.publishEvent(new ItemEquipmentChangeEvent(memberId, null, null));
+            applicationEventPublisher.publishEvent(new ItemEquipmentChangeEvent(memberId, null, null, null));
         }
 
         return InventoryResponse.of(inventoryId, item, s3ImageUrl, inventory.isEquipped());

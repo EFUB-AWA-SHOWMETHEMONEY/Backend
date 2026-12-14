@@ -173,7 +173,7 @@ class PlazaParticipantRegistryTest {
             registry.updatePosition(MEMBER, SESSION, 11, 22, 3L);
 
             Optional<ParticipantState> applied =
-                    registry.updateEquippedItem(MEMBER, new EquippedItem(7L, "http://img/7.png"));
+                    registry.updateEquippedItem(MEMBER, new EquippedItem(7L, "ITEM_007", "http://img/7.png"));
 
             assertThat(applied).isPresent();
             assertThat(applied.get().equippedItem().itemId()).isEqualTo(7L);
@@ -185,7 +185,7 @@ class PlazaParticipantRegistryTest {
         @Test
         @DisplayName("광장에 없으면 아무 일도 일어나지 않는다")
         void noOpWhenAbsent() {
-            assertThat(registry.updateEquippedItem(MEMBER, new EquippedItem(7L, "http://img/7.png")))
+            assertThat(registry.updateEquippedItem(MEMBER, new EquippedItem(7L, "ITEM_007", "http://img/7.png")))
                     .isEmpty();
             assertThat(registry.find(MEMBER)).isEmpty();
         }
