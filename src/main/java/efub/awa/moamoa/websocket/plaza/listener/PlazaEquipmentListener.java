@@ -21,7 +21,7 @@ public class PlazaEquipmentListener {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onItemEquipped(ItemEquipmentChangeEvent e) {
         //TODO s3 이미지 url로 교체 필요
-        EquippedItem equippedItem = e.itemId() == null ? null : new EquippedItem(e.itemId(), e.itemImageUrl());
+        EquippedItem equippedItem = e.itemId() == null ? null : new EquippedItem(e.itemId(), e.itemCode(), e.itemImageUrl());
         registry.updateEquippedItem(e.memberId(), equippedItem)
                 .ifPresent(state -> messagingTemplate.convertAndSend(
                         PlazaConstants.TOPIC, PlazaEvent.EquipmentUpdate.from(state)

@@ -24,10 +24,11 @@ public record MemberInfoResponse(
 
     public record EquippedItemResponse(
             Long itemId,
+            String itemCode,
             String imageUrl
     ) {
         public static EquippedItemResponse of(Item item, String imageUrl) {
-            return new EquippedItemResponse(item.getId(), imageUrl);
+            return new EquippedItemResponse(item.getId(), item.getItemCode(), imageUrl);
         }
     }
 }
