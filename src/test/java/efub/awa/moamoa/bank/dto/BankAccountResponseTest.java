@@ -1,5 +1,6 @@
 package efub.awa.moamoa.bank.dto;
 
+import efub.awa.moamoa.bank.dto.response.BankAccountDetailResponse;
 import efub.awa.moamoa.bank.dto.response.BankAccountListResponse;
 import efub.awa.moamoa.bank.dto.response.BankAccountResponse;
 import efub.awa.moamoa.bank.entity.BankAccount;
@@ -16,6 +17,7 @@ import java.util.List;
 import static efub.awa.moamoa.bank.support.BankProductFixture.bankProduct;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class BankAccountResponseTest {
 
@@ -66,5 +68,24 @@ class BankAccountResponseTest {
 
         assertThat(list.bankAccounts()).containsExactly(response);
         assertThat(list.totalCount()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("상세 응답에는 회원 id, 시작·만기 시각이 함께 담긴다")
+    void detailFrom() {
+        BankAccount account = account(15L);
+        when(account.getMember().getId()).thenReturn(1L);
+
+        BankAccountDetailResponse response = BankAccountDetailResponse.from(account);
+
+        assertThat(response.memberId()).isEqualTo(1L);
+        assertThat(response.bankAccountId()).isEqualTo(15L);
+        assertThat(response.bankProductId()).isEqualTo(2L);
+        assertThat(response.bankProductName()).isEqualTo("튼튼 예금");
+        assertThat(response.startDate()).isEqualTo(LocalDateTime.of(2026, 9, 10, 10, 30, 0));
+        assertThat(response.endDate()).isEqualTo(LocalDateTime.of(2026, 9, 24, 10, 30, 0));
+        assertThat(response.startMoney()).isEqualTo(1000L);
+        assertThat(response.expectedInterest()).isEqualTo(36L);
+        assertThat(response.status()).isEqualTo(AccountStatus.ACTIVE);
     }
 }

@@ -3,6 +3,7 @@ package efub.awa.moamoa.bank.service;
 import efub.awa.moamoa.balance.enums.BalanceChangeType;
 import efub.awa.moamoa.balance.enums.ReferenceType;
 import efub.awa.moamoa.balance.service.BalanceService;
+import efub.awa.moamoa.bank.dto.response.BankAccountDetailResponse;
 import efub.awa.moamoa.bank.dto.response.BankAccountListResponse;
 import efub.awa.moamoa.bank.dto.response.BankAccountResponse;
 import efub.awa.moamoa.bank.dto.response.SubscribeBankProductResponse;
@@ -85,6 +86,25 @@ public class BankAccountService {
 
         log.info("내 은행 계좌 목록 조회 성공 - memberId: {}, count: {}", memberId, bankAccounts.size());
         return BankAccountListResponse.of(bankAccounts, bankAccounts.size());
+    }
+
+    //내 계좌 한 건을 상세 조회한다. 진행 중(ACTIVE)과 종료(COMPLETED) 계좌 모두 조회할 수 있다.
+    //검사 순서: 존재 여부(404) -> 본인 계좌 여부(403)
+    @Transactional(readOnly = true)
+    public BankAccountDetailResponse getBankAccount(Long memberId, Long accountId) {
+        BankAccount account = bankAccountRepository.findWithBankProductById(accountId)
+                .orElseThrow(() -> {
+                    log.warn("존재하지 않는 은행 계좌 조회 - memberId: {}, accountId: {}", memberId, accountId);
+                    return new CustomException(ErrorCode.BANK_ACCOUNT_NOT_FOUND);
+                });
+
+        if (!account.getMember().getId().equals(memberId)) {
+            log.warn("다른 회원의 은행 계좌 조회 시도 - memberId: {}, accountId: {}", memberId, accountId);
+            throw new CustomException(ErrorCode.FORBIDDEN_BANK_ACCOUNT_RIGHT);
+        }
+
+        log.info("은행 계좌 상세 조회 성공 - memberId: {}, accountId: {}", memberId, accountId);
+        return BankAccountDetailResponse.from(account);
     }
 
     private void validateDeposit(Long memberId, BankProduct product, Long deposit) {

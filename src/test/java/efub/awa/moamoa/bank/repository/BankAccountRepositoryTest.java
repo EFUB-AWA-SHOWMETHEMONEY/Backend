@@ -115,4 +115,24 @@ class BankAccountRepositoryTest {
 
         assertThat(bankAccountRepository.findAllByMemberIdOrderByIdDesc(me.getId())).isEmpty();
     }
+
+    @Test
+    @DisplayName("계좌 한 건 조회: 상품이 함께 조회된다")
+    void findWithBankProductById() {
+        Long id = save(me, 1000).getId();
+        em.flush();
+        em.clear();
+
+        BankAccount found = bankAccountRepository.findWithBankProductById(id).orElseThrow();
+
+        assertThat(Hibernate.isInitialized(found.getBankProduct())).isTrue();
+        assertThat(found.getBankProduct().getName()).isEqualTo("새싹 예금");
+        assertThat(found.getStartMoney()).isEqualTo(1000L);
+    }
+
+    @Test
+    @DisplayName("계좌 한 건 조회: 없는 id면 비어 있다")
+    void findWithBankProductById_notFound() {
+        assertThat(bankAccountRepository.findWithBankProductById(999_999L)).isEmpty();
+    }
 }
