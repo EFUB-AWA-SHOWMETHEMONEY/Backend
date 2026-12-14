@@ -7,6 +7,7 @@ import jakarta.persistence.*;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 import lombok.AccessLevel;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
@@ -47,6 +48,19 @@ public class BankAccount extends BaseEntity {
 
     @Column(name = "expected_interest", nullable = false)
     private Long expectedInterest;
+
+    //가입 직후의 계좌는 항상 ACTIVE(진행 중)다.
+    @Builder
+    public BankAccount(Member member, BankProduct bankProduct, LocalDateTime startDate, LocalDateTime maturityDate,
+                       Long startMoney, Long expectedInterest) {
+        this.member = member;
+        this.bankProduct = bankProduct;
+        this.startDate = startDate;
+        this.maturityDate = maturityDate;
+        this.startMoney = startMoney;
+        this.expectedInterest = expectedInterest;
+        this.status = AccountStatus.ACTIVE;
+    }
 
     //계좌 상태 업데이트 메소드
     public void updateStatus(AccountStatus status) {
