@@ -3,6 +3,8 @@ package efub.awa.moamoa.bank.service;
 import efub.awa.moamoa.balance.enums.BalanceChangeType;
 import efub.awa.moamoa.balance.enums.ReferenceType;
 import efub.awa.moamoa.balance.service.BalanceService;
+import efub.awa.moamoa.bank.dto.response.BankAccountListResponse;
+import efub.awa.moamoa.bank.dto.response.BankAccountResponse;
 import efub.awa.moamoa.bank.dto.response.SubscribeBankProductResponse;
 import efub.awa.moamoa.bank.entity.BankAccount;
 import efub.awa.moamoa.bank.entity.BankProduct;
@@ -20,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 
 @Slf4j
 @Service
@@ -70,6 +73,18 @@ public class BankAccountService {
         log.info("은행 예금 상품 가입 성공 - memberId: {}, productId: {}, bankAccountId: {}, deposit: {}, expectedInterest: {}",
                 memberId, productId, account.getId(), deposit, expectedInterest);
         return SubscribeBankProductResponse.of(memberId, money, account);
+    }
+
+    //내 계좌를 최근 가입순으로 모두 조회한다. 진행 중(ACTIVE)과 종료(COMPLETED) 계좌를 둘 다 돌려주고, 계좌가 없으면 빈 목록이다.
+    //status는 DB 값 그대로다. 만기가 지났어도 만기 처리 전까지는 ACTIVE로 내려간다.
+    @Transactional(readOnly = true)
+    public BankAccountListResponse getMyBankAccounts(Long memberId) {
+        List<BankAccountResponse> bankAccounts = bankAccountRepository.findAllByMemberIdOrderByIdDesc(memberId).stream()
+                .map(BankAccountResponse::from)
+                .toList();
+
+        log.info("내 은행 계좌 목록 조회 성공 - memberId: {}, count: {}", memberId, bankAccounts.size());
+        return BankAccountListResponse.of(bankAccounts, bankAccounts.size());
     }
 
     private void validateDeposit(Long memberId, BankProduct product, Long deposit) {

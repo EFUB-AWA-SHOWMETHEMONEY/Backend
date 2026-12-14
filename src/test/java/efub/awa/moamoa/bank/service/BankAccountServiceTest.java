@@ -3,6 +3,7 @@ package efub.awa.moamoa.bank.service;
 import efub.awa.moamoa.balance.enums.BalanceChangeType;
 import efub.awa.moamoa.balance.enums.ReferenceType;
 import efub.awa.moamoa.balance.service.BalanceService;
+import efub.awa.moamoa.bank.dto.response.BankAccountListResponse;
 import efub.awa.moamoa.bank.dto.response.SubscribeBankProductResponse;
 import efub.awa.moamoa.bank.entity.BankAccount;
 import efub.awa.moamoa.bank.entity.BankProduct;
@@ -22,6 +23,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Optional;
 
 import static efub.awa.moamoa.bank.support.BankProductFixture.bankProduct;
@@ -189,6 +191,55 @@ class BankAccountServiceTest {
                 .thenThrow(new CustomException(ErrorCode.INSUFFICIENT_BALANCE));
 
         assertErrorCode(() -> service.subscribe(MEMBER_ID, PRODUCT_ID, 1000L), ErrorCode.INSUFFICIENT_BALANCE);
+    }
+
+    // ---------- 내 계좌 목록 ----------
+
+    //상품 product(새싹 예금)에 가입한 계좌를 만든다. 가입 직후는 ACTIVE다.
+    private BankAccount account(Long id, long startMoney, long expectedInterest) {
+        LocalDateTime start = LocalDateTime.of(2026, 9, 18, 10, 30, 0);
+        BankAccount account = BankAccount.builder()
+                .member(member)
+                .bankProduct(product)
+                .startDate(start)
+                .maturityDate(start.plusDays(7))
+                .startMoney(startMoney)
+                .expectedInterest(expectedInterest)
+                .build();
+        ReflectionTestUtils.setField(account, "id", id);
+        return account;
+    }
+
+    @Test
+    @DisplayName("내 계좌 목록: 리포지토리가 준 순서(최근 가입순) 그대로, 상품명·금액·만기·상태가 내려간다")
+    void getMyBankAccounts() {
+        BankAccount newer = account(15L, 1000L, 34L);
+        BankAccount older = account(12L, 500L, 17L);
+        older.updateStatus(AccountStatus.COMPLETED);
+        when(bankAccountRepository.findAllByMemberIdOrderByIdDesc(MEMBER_ID)).thenReturn(List.of(newer, older));
+
+        BankAccountListResponse response = service.getMyBankAccounts(MEMBER_ID);
+
+        assertThat(response.totalCount()).isEqualTo(2);
+        assertThat(response.bankAccounts()).extracting("bankAccountId").containsExactly(15L, 12L);
+        assertThat(response.bankAccounts()).extracting("bankProductId").containsExactly(PRODUCT_ID, PRODUCT_ID);
+        assertThat(response.bankAccounts()).extracting("bankProductName").containsExactly("새싹 예금", "새싹 예금");
+        assertThat(response.bankAccounts()).extracting("startMoney").containsExactly(1000L, 500L);
+        assertThat(response.bankAccounts()).extracting("expectedInterest").containsExactly(34L, 17L);
+        assertThat(response.bankAccounts()).extracting("status")
+                .containsExactly(AccountStatus.ACTIVE, AccountStatus.COMPLETED);
+        assertThat(response.bankAccounts().get(0).endDate()).isEqualTo(LocalDateTime.of(2026, 9, 25, 10, 30, 0));
+    }
+
+    @Test
+    @DisplayName("내 계좌 목록: 계좌가 없으면 에러 없이 빈 목록과 totalCount 0을 돌려준다")
+    void getMyBankAccounts_empty() {
+        when(bankAccountRepository.findAllByMemberIdOrderByIdDesc(MEMBER_ID)).thenReturn(List.of());
+
+        BankAccountListResponse response = service.getMyBankAccounts(MEMBER_ID);
+
+        assertThat(response.bankAccounts()).isEmpty();
+        assertThat(response.totalCount()).isZero();
     }
 
     private void assertErrorCode(Runnable call, ErrorCode expected) {
