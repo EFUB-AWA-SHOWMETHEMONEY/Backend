@@ -1,13 +1,17 @@
 package efub.awa.moamoa.notification.service;
 
+import efub.awa.moamoa.member.entity.Member;
+import efub.awa.moamoa.member.repository.MemberRepository;
 import efub.awa.moamoa.notification.dto.response.NotificationListResponse;
 import efub.awa.moamoa.notification.dto.response.NotificationResponse;
 import efub.awa.moamoa.notification.entity.Notification;
+import efub.awa.moamoa.notification.enums.NotificationType;
 import efub.awa.moamoa.notification.policy.NotificationPolicy;
 import efub.awa.moamoa.notification.repository.NotificationRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -19,6 +23,7 @@ import java.util.List;
 public class NotificationService {
 
     private final NotificationRepository notificationRepository;
+    private final MemberRepository memberRepository;
 
     //내 알림 목록을 최신순으로 조회한다. read가 null이면 전체, 아니면 읽음/안읽음만 조회한다.
     //unreadCount는 read 필터와 알림 설정(member.alarm)에 상관없이 항상 "만료되지 않은 안 읽은 알림 전체 개수"다.
@@ -37,5 +42,39 @@ public class NotificationService {
         return NotificationListResponse.of(unreadCount, notifications.stream()
                 .map(NotificationResponse::from)
                 .toList());
+    }
+
+    //알림을 저장한다. 알림 이벤트 리스너가 원래 작업의 트랜잭션이 커밋된 뒤에 호출하므로 별도 트랜잭션(REQUIRES_NEW)으로 저장한다.
+    //알림 설정(member.alarm)과 상관없이 항상 저장한다. (OFF일 때 배지를 숨기는 것은 프론트가 한다)
+    //받는 회원이 없거나 값이 올바르지 않으면 저장하지 않고 로그만 남긴다.
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void createNotification(Long memberId, NotificationType type, String content) {
+        if (memberId == null || type == null || content == null || content.isBlank()) {
+            log.warn("알림 생성 값이 올바르지 않아 건너뜀 - memberId: {}, type: {}", memberId, type);
+            return;
+        }
+
+        Member member = memberRepository.findById(memberId).orElse(null);
+        if (member == null) {
+            log.warn("알림 받을 회원이 없어 건너뜀 - memberId: {}, type: {}", memberId, type);
+            return;
+        }
+
+        notificationRepository.save(Notification.builder()
+                .member(member)
+                .content(truncate(content))
+                .type(type)
+                .build());
+        log.info("알림 생성 - memberId: {}, type: {}", memberId, type);
+    }
+
+    //DB 컬럼 길이(100자)를 넘으면 100자로 자른다. 이모지 같은 2칸짜리 문자가 반으로 잘리지 않도록 문자 단위(코드포인트)로 센다.
+    private String truncate(String content) {
+        int max = NotificationPolicy.MAX_CONTENT_LENGTH;
+        if (content.codePointCount(0, content.length()) <= max) {
+            return content;
+        }
+        log.warn("알림 내용이 {}자를 넘어 잘라서 저장함", max);
+        return content.substring(0, content.offsetByCodePoints(0, max));
     }
 }

@@ -11,6 +11,7 @@ import efub.awa.moamoa.auction.event.BidPlacedEvent;
 import efub.awa.moamoa.auction.policy.AuctionPolicy;
 import efub.awa.moamoa.auction.repository.AuctionRepository;
 import efub.awa.moamoa.auction.repository.PublicBidRepository;
+import efub.awa.moamoa.auction.support.AuctionNotificationMessages;
 import efub.awa.moamoa.balance.enums.BalanceChangeType;
 import efub.awa.moamoa.balance.enums.ReferenceType;
 import efub.awa.moamoa.balance.service.BalanceService;
@@ -18,6 +19,8 @@ import efub.awa.moamoa.global.exception.CustomException;
 import efub.awa.moamoa.global.exception.ErrorCode;
 import efub.awa.moamoa.member.entity.Member;
 import efub.awa.moamoa.member.repository.MemberRepository;
+import efub.awa.moamoa.notification.enums.NotificationType;
+import efub.awa.moamoa.notification.event.NotificationEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -90,6 +93,13 @@ public class PublicBidService {
         //트랜잭션 커밋 후 웹소켓이 bid_accepted로 브로드캐스트한다.
         eventPublisher.publishEvent(new BidPlacedEvent(auctionId, bidderId, bidder.getNickname(), amount,
                 toEpochMillis(deadline)));
+
+        //이전 최고 입찰자에게 입찰가가 밀려 입찰금이 반환되었음을 알린다. (트랜잭션이 커밋된 뒤 알림 도메인이 저장한다)
+        if (previousBidder != null) {
+            String itemName = auction.getInventory().getItem().getName();
+            eventPublisher.publishEvent(new NotificationEvent(previousBidder.getId(), NotificationType.AUCTION,
+                    AuctionNotificationMessages.outbid(itemName, previousPrice)));
+        }
 
         log.info("PUBLIC 입찰 성공 - auctionId: {}, bidderId: {}, amount: {}, commitDeadline: {}",
                 auctionId, bidderId, amount, deadline);

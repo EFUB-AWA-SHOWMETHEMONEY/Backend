@@ -1,5 +1,7 @@
 package efub.awa.moamoa.notification.service;
 
+import efub.awa.moamoa.member.entity.Member;
+import efub.awa.moamoa.member.repository.MemberRepository;
 import efub.awa.moamoa.notification.dto.response.NotificationListResponse;
 import efub.awa.moamoa.notification.entity.Notification;
 import efub.awa.moamoa.notification.enums.NotificationType;
@@ -13,6 +15,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -21,6 +24,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -29,12 +33,14 @@ class NotificationServiceTest {
     private static final long MEMBER = 7L;
 
     private NotificationRepository notificationRepository;
+    private MemberRepository memberRepository;
     private NotificationService service;
 
     @BeforeEach
     void setUp() {
         notificationRepository = mock(NotificationRepository.class);
-        service = new NotificationService(notificationRepository);
+        memberRepository = mock(MemberRepository.class);
+        service = new NotificationService(notificationRepository, memberRepository);
     }
 
     // ---------- 픽스처 ----------
@@ -144,5 +150,87 @@ class NotificationServiceTest {
         assertThat(countThreshold.getValue()).isEqualTo(listThreshold.getValue());
         assertThat(Duration.between(before.minusDays(30), listThreshold.getValue()).abs())
                 .isLessThanOrEqualTo(Duration.between(before, after).plusSeconds(1));
+    }
+
+
+    // ---------- 알림 생성 ----------
+
+    private Member memberExists() {
+        Member member = mock(Member.class);
+        when(memberRepository.findById(MEMBER)).thenReturn(Optional.of(member));
+        return member;
+    }
+
+    private Notification savedNotification() {
+        ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
+        verify(notificationRepository).save(captor.capture());
+        return captor.getValue();
+    }
+
+    @Test
+    @DisplayName("알림 생성: 회원, 종류, 내용으로 알림을 저장한다 (읽지 않음, 만료 아님)")
+    void createNotification_saves() {
+        Member member = memberExists();
+
+        service.createNotification(MEMBER, NotificationType.AUCTION, "밀짚모자 경매에서 낙찰되었습니다!");
+
+        Notification saved = savedNotification();
+        assertThat(saved.getMember()).isSameAs(member);
+        assertThat(saved.getType()).isEqualTo(NotificationType.AUCTION);
+        assertThat(saved.getContent()).isEqualTo("밀짚모자 경매에서 낙찰되었습니다!");
+        assertThat(saved.isRead()).isFalse();
+        assertThat(saved.isExpired()).isFalse();
+    }
+
+    @Test
+    @DisplayName("알림 생성: 100자 이하는 그대로, 100자를 넘으면 100자로 잘라 저장한다")
+    void createNotification_truncatesOverHundred() {
+        memberExists();
+        String exactly100 = "가".repeat(100);
+
+        service.createNotification(MEMBER, NotificationType.AUCTION, exactly100);
+        service.createNotification(MEMBER, NotificationType.AUCTION, "나".repeat(150));
+
+        ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
+        verify(notificationRepository, times(2)).save(captor.capture());
+        assertThat(captor.getAllValues().get(0).getContent()).isEqualTo(exactly100);
+        assertThat(captor.getAllValues().get(1).getContent()).isEqualTo("나".repeat(100));
+    }
+
+    @Test
+    @DisplayName("알림 생성: 2칸짜리 문자(이모지)가 경계에 있어도 반으로 잘리지 않는다")
+    void createNotification_truncatesByCodePoint() {
+        memberExists();
+        String emoji = "\uD83D\uDE00";
+        String content = "가".repeat(99) + emoji + "나";   // 101자 (이모지가 100번째 문자)
+
+        service.createNotification(MEMBER, NotificationType.AUCTION, content);
+
+        String saved = savedNotification().getContent();
+        assertThat(saved.codePointCount(0, saved.length())).isEqualTo(100);
+        assertThat(saved).endsWith(emoji);
+    }
+
+    @Test
+    @DisplayName("알림 생성: 받는 회원이 없으면 저장하지 않는다")
+    void createNotification_memberMissing() {
+        when(memberRepository.findById(MEMBER)).thenReturn(Optional.empty());
+
+        service.createNotification(MEMBER, NotificationType.AUCTION, "내용");
+
+        verify(notificationRepository, never()).save(any(Notification.class));
+    }
+
+    @Test
+    @DisplayName("알림 생성: 회원 ID, 종류, 내용이 비어 있으면 저장하지 않는다")
+    void createNotification_invalidValues() {
+        memberExists();
+
+        service.createNotification(null, NotificationType.AUCTION, "내용");
+        service.createNotification(MEMBER, null, "내용");
+        service.createNotification(MEMBER, NotificationType.AUCTION, null);
+        service.createNotification(MEMBER, NotificationType.AUCTION, "   ");
+
+        verify(notificationRepository, never()).save(any(Notification.class));
     }
 }
