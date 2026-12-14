@@ -2,6 +2,7 @@ package efub.awa.moamoa.notification.controller;
 
 import efub.awa.moamoa.global.common.response.ApiResponse;
 import efub.awa.moamoa.notification.dto.request.NotificationSettingRequest;
+import efub.awa.moamoa.notification.dto.response.NotificationDeleteResponse;
 import efub.awa.moamoa.notification.dto.response.NotificationListResponse;
 import efub.awa.moamoa.notification.dto.response.NotificationReadResponse;
 import efub.awa.moamoa.notification.dto.response.NotificationSettingResponse;
@@ -46,6 +47,16 @@ public class NotificationController {
 
         NotificationReadResponse response = notificationService.readNotification(memberId, notificationId);
         return ResponseEntity.ok(ApiResponse.success("알림 읽음 처리에 성공했습니다.", response));
+    }
+
+    @PatchMapping("/{notificationId}/delete")
+    public ResponseEntity<ApiResponse<NotificationDeleteResponse>> deleteNotification(
+            @AuthenticationPrincipal Long memberId,
+            @PathVariable("notificationId") Long notificationId) {
+        log.info("알림 삭제 처리 API - memberId: {}, notificationId: {}", memberId, notificationId);
+
+        NotificationDeleteResponse response = notificationService.deleteNotification(memberId, notificationId);
+        return ResponseEntity.ok(ApiResponse.success("알림 삭제 처리에 성공했습니다.", response));
     }
 
     @PutMapping

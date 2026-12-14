@@ -5,6 +5,7 @@ import efub.awa.moamoa.global.exception.ErrorCode;
 import efub.awa.moamoa.member.entity.Member;
 import efub.awa.moamoa.member.enums.MemberType;
 import efub.awa.moamoa.member.repository.MemberRepository;
+import efub.awa.moamoa.notification.dto.response.NotificationDeleteResponse;
 import efub.awa.moamoa.notification.dto.response.NotificationListResponse;
 import efub.awa.moamoa.notification.dto.response.NotificationReadResponse;
 import efub.awa.moamoa.notification.dto.response.NotificationSettingResponse;
@@ -413,5 +414,74 @@ class NotificationServiceTest {
         ownedNotification(55L, OTHER, false, true, LocalDateTime.now().minusHours(1));
 
         assertErrorCode(() -> service.readNotification(OWNER, 55L), ErrorCode.NOTIFICATION_NOT_FOUND);
+    }
+
+    // ---------- 삭제 처리 ----------
+
+    @Test
+    @DisplayName("삭제 처리: 알림을 expired = true로 바꾸고, 갱신된 unreadCount를 반환한다")
+    void deleteNotification_success() {
+        Notification notification = ownedNotification(55L, OWNER, false, false, LocalDateTime.now().minusHours(1));
+        when(notificationRepository.countUnreadActiveByMemberId(eq(OWNER), any(LocalDateTime.class))).thenReturn(1L);
+
+        NotificationDeleteResponse response = service.deleteNotification(OWNER, 55L);
+
+        assertThat(notification.isExpired()).isTrue();
+        assertThat(response.notificationId()).isEqualTo(55L);
+        assertThat(response.expired()).isTrue();
+        assertThat(response.unreadCount()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("삭제 처리: 읽은 알림도 삭제 처리되고, 읽음 상태는 바뀌지 않는다")
+    void deleteNotification_readNotification() {
+        Notification notification = ownedNotification(55L, OWNER, true, false, LocalDateTime.now().minusHours(1));
+        when(notificationRepository.countUnreadActiveByMemberId(eq(OWNER), any(LocalDateTime.class))).thenReturn(0L);
+
+        NotificationDeleteResponse response = service.deleteNotification(OWNER, 55L);
+
+        assertThat(notification.isExpired()).isTrue();
+        assertThat(notification.isRead()).isTrue();
+        assertThat(response.unreadCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("삭제 처리: 이미 삭제 처리된 알림에 다시 호출해도 에러 없이 성공한다 (멱등)")
+    void deleteNotification_idempotent() {
+        Notification notification = ownedNotification(55L, OWNER, false, true, LocalDateTime.now().minusHours(1));
+        when(notificationRepository.countUnreadActiveByMemberId(eq(OWNER), any(LocalDateTime.class))).thenReturn(0L);
+
+        NotificationDeleteResponse response = service.deleteNotification(OWNER, 55L);
+
+        assertThat(notification.isExpired()).isTrue();
+        assertThat(response.expired()).isTrue();
+    }
+
+    @Test
+    @DisplayName("삭제 처리: 생성된 지 30일이 지나 목록에서 사라진 알림도 404가 아니라 성공한다")
+    void deleteNotification_olderThanThirtyDays() {
+        Notification notification = ownedNotification(55L, OWNER, false, false, LocalDateTime.now().minusDays(31));
+        when(notificationRepository.countUnreadActiveByMemberId(eq(OWNER), any(LocalDateTime.class))).thenReturn(0L);
+
+        NotificationDeleteResponse response = service.deleteNotification(OWNER, 55L);
+
+        assertThat(notification.isExpired()).isTrue();
+        assertThat(response.expired()).isTrue();
+    }
+
+    @Test
+    @DisplayName("삭제 처리: 없는 알림이면 NOTIFICATION_NOT_FOUND")
+    void deleteNotification_notFound() {
+        assertErrorCode(() -> service.deleteNotification(OWNER, 404L), ErrorCode.NOTIFICATION_NOT_FOUND);
+        verify(notificationRepository, never()).countUnreadActiveByMemberId(anyLong(), any());
+    }
+
+    @Test
+    @DisplayName("삭제 처리: 다른 회원의 알림이면 FORBIDDEN_NOTIFICATION_RIGHT, 삭제 처리되지 않는다")
+    void deleteNotification_forbidden() {
+        Notification notification = ownedNotification(55L, OTHER, false, false, LocalDateTime.now().minusHours(1));
+
+        assertErrorCode(() -> service.deleteNotification(OWNER, 55L), ErrorCode.FORBIDDEN_NOTIFICATION_RIGHT);
+        assertThat(notification.isExpired()).isFalse();
     }
 }

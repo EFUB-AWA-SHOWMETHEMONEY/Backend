@@ -63,4 +63,9 @@ public class Notification extends BaseEntity {
     public void markAsRead() {
         this.read = true;
     }
+
+    //삭제 처리(소프트 삭제). 행을 지우지 않고 expired만 true로 바꾼다. 이미 삭제 처리된 알림이어도 문제없다.
+    public void markAsExpired() {
+        this.expired = true;
+    }
 }

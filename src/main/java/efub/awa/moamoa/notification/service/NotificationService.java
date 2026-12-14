@@ -4,6 +4,7 @@ import efub.awa.moamoa.global.exception.CustomException;
 import efub.awa.moamoa.global.exception.ErrorCode;
 import efub.awa.moamoa.member.entity.Member;
 import efub.awa.moamoa.member.repository.MemberRepository;
+import efub.awa.moamoa.notification.dto.response.NotificationDeleteResponse;
 import efub.awa.moamoa.notification.dto.response.NotificationListResponse;
 import efub.awa.moamoa.notification.dto.response.NotificationReadResponse;
 import efub.awa.moamoa.notification.dto.response.NotificationResponse;
@@ -74,6 +75,32 @@ public class NotificationService {
 
         log.info("알림 읽음 처리 성공 - memberId: {}, notificationId: {}, unreadCount: {}", memberId, notificationId, unreadCount);
         return NotificationReadResponse.of(notification.getId(), unreadCount);
+    }
+
+    //알림 한 건을 삭제 처리한다. 행을 지우지 않고 expired = true로 바꾸는 소프트 삭제다.
+    //행이 존재하고 본인 알림이면 이미 삭제 처리되었거나 30일이 지난 알림이어도 에러 없이 성공한다. (멱등)
+    //검사 순서: 존재 여부(404) -> 본인 알림 여부(403)
+    @Transactional
+    public NotificationDeleteResponse deleteNotification(Long memberId, Long notificationId) {
+        Notification notification = notificationRepository.findById(notificationId)
+                .orElseThrow(() -> {
+                    log.warn("존재하지 않는 알림 삭제 처리 - memberId: {}, notificationId: {}", memberId, notificationId);
+                    return new CustomException(ErrorCode.NOTIFICATION_NOT_FOUND);
+                });
+
+        if (!notification.getMember().getId().equals(memberId)) {
+            log.warn("다른 회원의 알림 삭제 처리 시도 - memberId: {}, notificationId: {}", memberId, notificationId);
+            throw new CustomException(ErrorCode.FORBIDDEN_NOTIFICATION_RIGHT);
+        }
+
+        notification.markAsExpired();
+
+        //개수 조회 쿼리를 실행하기 전에 변경이 DB에 반영(flush)되므로, 방금 삭제한 알림은 안 읽은 개수에서 빠진다.
+        LocalDateTime threshold = LocalDateTime.now().minusDays(NotificationPolicy.EXPIRE_DAYS);
+        int unreadCount = (int) notificationRepository.countUnreadActiveByMemberId(memberId, threshold);
+
+        log.info("알림 삭제 처리 성공 - memberId: {}, notificationId: {}, unreadCount: {}", memberId, notificationId, unreadCount);
+        return NotificationDeleteResponse.of(notification.getId(), unreadCount);
     }
 
     //알림 수신 여부(헤더 배지 표시 여부)를 변경한다. 값만 저장하며, 알림 생성·목록 조회에는 쓰이지 않는다.
