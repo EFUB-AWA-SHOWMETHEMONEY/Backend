@@ -64,6 +64,9 @@ public enum ErrorCode {
 
     //Trade
     SELF_TRADE_NOT_ALLOWED(400, "본인에게는 거래를 요청할 수 없습니다."),
+    TRADE_NOT_FOUND(404, "존재하지 않는 거래입니다."),
+    FORBIDDEN_TRADE_UPDATE_RIGHT(403, "해당 거래에 대한 권한이 없습니다."),
+    ALREADY_ENDED_TRADE(400, "이미 종료된 거래입니다."),
 
     //Item
     ITEM_NOT_FOUND(404, "존재하지 않는 아이템입니다."),

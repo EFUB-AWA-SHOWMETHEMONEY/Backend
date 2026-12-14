@@ -1,6 +1,8 @@
 package efub.awa.moamoa.trade.entity;
 
 import efub.awa.moamoa.global.common.entity.BaseEntity;
+import efub.awa.moamoa.global.exception.CustomException;
+import efub.awa.moamoa.global.exception.ErrorCode;
 import efub.awa.moamoa.item.entity.Inventory;
 import efub.awa.moamoa.member.entity.Member;
 import efub.awa.moamoa.trade.enums.TradeStatus;
@@ -69,5 +71,52 @@ public class Trade extends BaseEntity {
         this.status = TradeStatus.PENDING;
         this.p1Confirmed = false;
         this.p2Confirmed = false;
+    }
+
+    //거래 상태 변경 권한 확인 메소드: 변경하려는 거래의 참여자인지 확인
+    public void validateParticipant(Long memberId) {
+        if (!isSame(participant1, memberId) && !isSame(participant2, memberId)) {
+            throw new CustomException(ErrorCode.FORBIDDEN_TRADE_UPDATE_RIGHT);
+        }
+    }
+
+    //거래 수락: 수락 처리 후, 2명이 모두 수락일 시에 status 변경
+    public void confirm(Long memberId) {
+        validateParticipant(memberId);
+        validateInProgress();
+        if (isSame(participant1, memberId)) p1Confirmed = true;
+        else p2Confirmed = true;
+        status = (p1Confirmed && p2Confirmed) ? TradeStatus.SUCCESS : TradeStatus.ACCEPTED;
+    }
+
+    //거래 거절: 거절 후 바로 status failed로 변경
+    public void reject(Long memberId) {
+        validateParticipant(memberId);
+        validateInProgress();
+        status = TradeStatus.FAILED;
+    }
+
+    //해당 사용자의 거래 수락 여부 반환
+    public boolean isConfirmedBy(Long memberId) {
+        validateParticipant(memberId);
+        return isSame(participant1, memberId) ? p1Confirmed : p2Confirmed;
+    }
+
+    //상대의 거래 수락 여부 반환
+    public boolean isCounterpartyConfirmed(Long memberId) {
+        validateParticipant(memberId);
+        return isSame(participant1, memberId) ? p2Confirmed : p1Confirmed;
+    }
+
+    //거래 status 검증 (현재 진행 중인 거래인지 검증)
+    private void validateInProgress() {
+        if (status != TradeStatus.PENDING && status != TradeStatus.ACCEPTED) {
+            throw new CustomException(ErrorCode.ALREADY_ENDED_TRADE);
+        }
+    }
+
+    //Member 비교용 함수
+    public boolean isSame(Member participant, Long memberId) {
+        return participant != null && participant.getId().equals(memberId);
     }
 }
