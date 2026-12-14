@@ -135,4 +135,56 @@ class BankAccountRepositoryTest {
     void findWithBankProductById_notFound() {
         assertThat(bankAccountRepository.findWithBankProductById(999_999L)).isEmpty();
     }
+
+    // ---------- 만기 처리 ----------
+
+    private BankAccount saveMaturingAt(Member member, LocalDateTime maturityDate) {
+        return bankAccountRepository.save(BankAccount.builder()
+                .member(member)
+                .bankProduct(product)
+                .startDate(maturityDate.minusDays(7))
+                .maturityDate(maturityDate)
+                .startMoney(1000L)
+                .expectedInterest(34L)
+                .build());
+    }
+
+    @Test
+    @DisplayName("만기 대상: 진행 중이고 만기 시각이 지났거나 같은 계좌만, 만기가 빠른 순서로 조회된다")
+    void findMaturedAccountIds() {
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+        BankAccount atNow = saveMaturingAt(me, now);                           // 같은 시각 -> 포함
+        BankAccount past = saveMaturingAt(other, now.minusMinutes(5));         // 이미 지남 -> 포함 (다른 회원 것도)
+        saveMaturingAt(me, now.plusMinutes(1));                                // 아직 안 지남 -> 제외
+        BankAccount completed = saveMaturingAt(me, now.minusMinutes(10));      // 이미 종료 -> 제외
+        completed.updateStatus(AccountStatus.COMPLETED);
+        em.flush();
+        em.clear();
+
+        List<Long> ids = bankAccountRepository.findMaturedAccountIds(AccountStatus.ACTIVE, now);
+
+        assertThat(ids).containsExactly(past.getId(), atNow.getId());
+    }
+
+    @Test
+    @DisplayName("만기 대상이 없으면 빈 목록이다")
+    void findMaturedAccountIds_empty() {
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+        saveMaturingAt(me, now.plusDays(1));
+        em.flush();
+        em.clear();
+
+        assertThat(bankAccountRepository.findMaturedAccountIds(AccountStatus.ACTIVE, now)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("잠금 조회: 계좌를 id로 조회하고, 없는 id면 비어 있다")
+    void findByIdForUpdate() {
+        Long id = save(me, 1000).getId();
+        em.flush();
+        em.clear();
+
+        assertThat(bankAccountRepository.findByIdForUpdate(id)).isPresent();
+        assertThat(bankAccountRepository.findByIdForUpdate(999_999L)).isEmpty();
+    }
 }
