@@ -1,0 +1,9 @@
+INSERT INTO item (item_code, name, category, grade, price, description, for_sale, created_at, updated_at) VALUES
+                                                                                                              ('hat-straw',     '밀짚모자',         'HAT',       'NORMAL',    1000,   '햇볕을 가려주는 밀짚모자',   TRUE, NOW(6), NOW(6)),
+                                                                                                              ('hat-crown',     '왕관',             'HAT',       'LEGENDARY', 100000, '반짝이는 황금 왕관',         TRUE, NOW(6), NOW(6)),
+                                                                                                              ('glasses-round', '동그란 안경',      'GLASSES',   'NORMAL',    1500,   '동글동글한 안경',            TRUE, NOW(6), NOW(6)),
+                                                                                                              ('glasses-sun',   '선글라스',         'GLASSES',   'UNIQUE',    8000,   '멋쟁이 선글라스',            TRUE, NOW(6), NOW(6)),
+                                                                                                              ('ribbon-bow',    '나비 리본',        'ACCESSORY', 'NORMAL',    2000,   '귀여운 나비 리본',           TRUE, NOW(6), NOW(6)),
+                                                                                                              ('hat-wizard',    '별빛 마법사 모자', 'HAT',       'UNIQUE',    20000,  '별빛이 담긴 마법사 모자',    TRUE, NOW(6), NOW(6)),
+                                                                                                              ('angel-ring',    '천사 링',          'ACCESSORY', 'LEGENDARY', 50000,  '머리 위에서 빛나는 천사 링', TRUE, NOW(6), NOW(6)),
+                                                                                                              ('glasses-heart', '하트 선글라스',    'GLASSES',   'UNIQUE',    10000,  '하트 모양 선글라스',         TRUE, NOW(6), NOW(6));
