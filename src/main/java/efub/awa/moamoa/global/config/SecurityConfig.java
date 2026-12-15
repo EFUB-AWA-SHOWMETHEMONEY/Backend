@@ -38,6 +38,7 @@ public class SecurityConfig {
                                            OAuth2AuthenticationSuccessHandler oAuth2SuccessHandler,
                                            OAuth2AuthenticationFailureHandler oAuth2FailureHandler, CorsConfigurationSource corsConfigurationSource) throws Exception {
         http
+
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
@@ -59,6 +60,7 @@ public class SecurityConfig {
         return http.build();
     }
 
+    //CORS: 허용 출처는 WebSocket과 같은 설정(app.websocket.allowed-origins, 환경변수 WS_ALLOWED_ORIGINS)을 쓴다.
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
