@@ -109,7 +109,7 @@ public class Auction extends BaseEntity {
         this.currentPrice = startPrice;
     }
 
-    //READY -> OPEN: 시작 시각과 마감 시각을 계산한다. (입찰/커밋 10분, PRIVATE은 리빌 3분을 추가)
+    //READY -> OPEN: 시작 시각과 마감 시각을 계산한다. (입찰/커밋 시간(AuctionPolicy.COMMIT_MINUTES), PRIVATE은 리빌 시간을 추가)
     public void open(LocalDateTime now) {
         this.status = AuctionStatus.OPEN;
         this.openStartTime = now;

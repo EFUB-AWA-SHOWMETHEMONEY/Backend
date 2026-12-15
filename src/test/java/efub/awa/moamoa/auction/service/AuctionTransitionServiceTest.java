@@ -200,7 +200,7 @@ class AuctionTransitionServiceTest {
         assertThat(result.status()).isEqualTo(AuctionStatus.OPEN);
         assertThat(auction.getStatus()).isEqualTo(AuctionStatus.OPEN);
         assertThat(auction.getOpenStartTime()).isNotNull();
-        assertThat(auction.getCommitDeadline()).isEqualTo(auction.getOpenStartTime().plusMinutes(10));
+        assertThat(auction.getCommitDeadline()).isEqualTo(auction.getOpenStartTime().plusMinutes(3));
         assertThat(auction.getRevealDeadline()).isNull();
         assertThat(result.commitDeadline()).isEqualTo(auction.getCommitDeadline());
         assertThat(result.revealDeadline()).isNull();
@@ -209,7 +209,7 @@ class AuctionTransitionServiceTest {
     }
 
     @Test
-    @DisplayName("READY: PRIVATE이 OPEN되면 입찰/커밋 10분 + 리빌 3분이 계산된다")
+    @DisplayName("READY: PRIVATE이 OPEN되면 입찰/커밋 3분 + 리빌 3분이 계산된다")
     void readyFullOpensPrivate() {
         Auction auction = readyAuction(AuctionType.PRIVATE, 5);
         fillRoom(20);
@@ -217,7 +217,7 @@ class AuctionTransitionServiceTest {
         service.transition(AUCTION);
 
         assertThat(auction.getStatus()).isEqualTo(AuctionStatus.OPEN);
-        assertThat(auction.getCommitDeadline()).isEqualTo(auction.getOpenStartTime().plusMinutes(10));
+        assertThat(auction.getCommitDeadline()).isEqualTo(auction.getOpenStartTime().plusMinutes(3));
         assertThat(auction.getRevealDeadline()).isEqualTo(auction.getCommitDeadline().plusMinutes(3));
     }
 
