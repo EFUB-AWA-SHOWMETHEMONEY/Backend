@@ -2,6 +2,7 @@ package efub.awa.moamoa.auction.service;
 
 import efub.awa.moamoa.auction.dto.response.AuctionTransitionResult;
 import efub.awa.moamoa.auction.entity.Auction;
+import efub.awa.moamoa.auction.enums.AuctionStatus;
 import efub.awa.moamoa.auction.enums.AuctionType;
 import efub.awa.moamoa.auction.event.AuctionClosedEvent;
 import efub.awa.moamoa.auction.policy.AuctionPolicy;
@@ -44,6 +45,12 @@ public class AuctionTransitionService {
     private final InventoryService inventoryService;
     private final ApplicationEventPublisher eventPublisher;
     private final AuctionEntryListRepository entryListRepository;
+
+    //상태 전환 대상(READY, OPEN) 경매 id. 스케줄러가 이 목록을 한 건씩 transition으로 처리한다.
+    @Transactional(readOnly = true)
+    public List<Long> getTransitionTargetIds() {
+        return auctionRepository.findIdsByStatusIn(List.of(AuctionStatus.READY, AuctionStatus.OPEN));
+    }
 
     //현재 상태, 시각, 참가 인원을 조회해서 전환할 수 있으면 한 단계만 전환한다.
     //전환 조건을 만족하지 않으면 AUCTION_CONDITION_NOT_MET

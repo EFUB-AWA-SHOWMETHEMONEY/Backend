@@ -9,13 +9,13 @@ public final class AuctionPolicy {
     public static final int MAX_PARTICIPANTS = 20;
 
     //입장 대기 시간(초): readyStartTime부터 이 시간이 지나면 READY에서 OPEN/FAILED로 판단
-    public static final long ENTRY_WAIT_SECONDS = 30;
+    public static final long ENTRY_WAIT_SECONDS = 180;
 
     //경매 시작(OPEN)에 필요한 최소 인원
     public static final int MIN_PARTICIPANTS = 1;
 
     //입찰/커밋 시간(분): openStartTime부터 commitDeadline까지
-    public static final long COMMIT_MINUTES = 10;
+    public static final long COMMIT_MINUTES = 3;
 
     //PRIVATE 리빌 시간(분): commitDeadline부터 revealDeadline까지
     public static final long REVEAL_MINUTES = 3;

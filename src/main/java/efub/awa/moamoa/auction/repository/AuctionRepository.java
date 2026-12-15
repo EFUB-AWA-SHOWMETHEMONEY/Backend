@@ -26,6 +26,14 @@ public interface AuctionRepository extends JpaRepository<Auction, Long> {
             """)
     List<Auction> findAllByStatusInWithItemAndOwner(@Param("statuses") List<AuctionStatus> statuses);
 
+    //상태 전환 대상(예: READY, OPEN) 경매 id를 입장 시작 시각 순으로 조회한다. (스케줄러가 한 건씩 전환할 때 사용)
+    @Query("""
+            select a.id from Auction a
+            where a.status in :statuses
+            order by a.readyStartTime asc, a.id asc
+            """)
+    List<Long> findIdsByStatusIn(@Param("statuses") List<AuctionStatus> statuses);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from Auction a where a.id = :auctionId")
     Optional<Auction> findByIdForUpdate(@Param("auctionId") Long auctionId);
