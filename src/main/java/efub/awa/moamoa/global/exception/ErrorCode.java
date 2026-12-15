@@ -95,6 +95,8 @@ public enum ErrorCode {
     BANK_PRODUCT_NOT_FOUND(404, "존재하지 않는 은행 상품입니다."),
     DEPOSIT_TOO_LOW(400, "최소 예치금액 이상을 입력해주세요."),
     DEPOSIT_TOO_HIGH(400, "최대 예치금액을 초과할 수 없습니다."),
+    BANK_ACCOUNT_NOT_FOUND(404, "존재하지 않는 은행 예금 계좌입니다."),
+    FORBIDDEN_BANK_ACCOUNT_RIGHT(403, "해당 계좌에 대한 권한이 없습니다."),
 
     //Item
     ITEM_NOT_FOUND(404, "존재하지 않는 아이템입니다."),

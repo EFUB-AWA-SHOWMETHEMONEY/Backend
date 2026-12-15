@@ -4,6 +4,7 @@ import efub.awa.moamoa.balance.entity.BalanceHistory;
 import efub.awa.moamoa.balance.enums.BalanceChangeType;
 import efub.awa.moamoa.balance.enums.ReferenceType;
 import efub.awa.moamoa.balance.repository.BalanceHistoryRepository;
+import efub.awa.moamoa.bank.dto.response.BankAccountDetailResponse;
 import efub.awa.moamoa.bank.dto.response.SubscribeBankProductResponse;
 import efub.awa.moamoa.bank.entity.BankAccount;
 import efub.awa.moamoa.bank.enums.AccountStatus;
@@ -145,5 +146,48 @@ class BankAccountServiceIntegrationTest {
 
         assertThat(bankAccountRepository.count()).isEqualTo(before);
         assertThat(capitalOf(memberId)).isEqualTo(5000L);
+    }
+
+    @Test
+    @DisplayName("가입한 계좌를 상세 조회하면 가입 결과와 같은 값이 나온다")
+    void getBankAccountAfterSubscribe() {
+        SubscribeBankProductResponse subscribed = bankAccountService.subscribe(memberId, productId, 1000L);
+
+        BankAccountDetailResponse detail = bankAccountService.getBankAccount(memberId, subscribed.bankAccountId());
+
+        assertThat(detail.memberId()).isEqualTo(memberId);
+        assertThat(detail.bankAccountId()).isEqualTo(subscribed.bankAccountId());
+        assertThat(detail.bankProductId()).isEqualTo(productId);
+        assertThat(detail.bankProductName()).isEqualTo("새싹 예금");
+        assertThat(detail.startDate()).isEqualTo(subscribed.startDate());
+        assertThat(detail.endDate()).isEqualTo(subscribed.endDate());
+        assertThat(detail.startMoney()).isEqualTo(1000L);
+        assertThat(detail.expectedInterest()).isEqualTo(34L);
+        assertThat(detail.status()).isEqualTo(AccountStatus.ACTIVE);
+    }
+
+    @Test
+    @DisplayName("다른 회원의 계좌는 상세 조회할 수 없다 (FORBIDDEN_BANK_ACCOUNT_RIGHT)")
+    void getBankAccountOfOtherMember() {
+        Long otherId = saveMember("bank-other", 0L);
+        try {
+            Long accountId = bankAccountService.subscribe(memberId, productId, 1000L).bankAccountId();
+
+            assertThatThrownBy(() -> bankAccountService.getBankAccount(otherId, accountId))
+                    .isInstanceOf(CustomException.class)
+                    .extracting(e -> ((CustomException) e).getErrorCode())
+                    .isEqualTo(ErrorCode.FORBIDDEN_BANK_ACCOUNT_RIGHT);
+        } finally {
+            memberRepository.deleteById(otherId);
+        }
+    }
+
+    @Test
+    @DisplayName("없는 계좌는 BANK_ACCOUNT_NOT_FOUND")
+    void getBankAccountNotFound() {
+        assertThatThrownBy(() -> bankAccountService.getBankAccount(memberId, 999_999L))
+                .isInstanceOf(CustomException.class)
+                .extracting(e -> ((CustomException) e).getErrorCode())
+                .isEqualTo(ErrorCode.BANK_ACCOUNT_NOT_FOUND);
     }
 }
