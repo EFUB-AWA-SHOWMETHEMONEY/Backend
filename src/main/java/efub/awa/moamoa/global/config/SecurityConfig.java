@@ -6,6 +6,7 @@ import efub.awa.moamoa.global.security.JwtProvider;
 import efub.awa.moamoa.global.security.oauth2.CustomOAuth2UserService;
 import efub.awa.moamoa.global.security.oauth2.OAuth2AuthenticationFailureHandler;
 import efub.awa.moamoa.global.security.oauth2.OAuth2AuthenticationSuccessHandler;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -15,10 +16,18 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import java.util.List;
 
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
+
+    @Value("${app.websocket.allowed-origins}")
+    private String[] allowedOrigins;
 
     //인증이 필요한 API(로그아웃)만 막고 나머지는 열어 둠 (다른 도메인 API의 인증 적용은 협의 후 수정)
     @Bean
@@ -27,8 +36,9 @@ public class SecurityConfig {
                                            JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint,
                                            CustomOAuth2UserService customOAuth2UserService,
                                            OAuth2AuthenticationSuccessHandler oAuth2SuccessHandler,
-                                           OAuth2AuthenticationFailureHandler oAuth2FailureHandler) throws Exception {
+                                           OAuth2AuthenticationFailureHandler oAuth2FailureHandler, CorsConfigurationSource corsConfigurationSource) throws Exception {
         http
+                .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/", "/ws/**",
@@ -47,6 +57,20 @@ public class SecurityConfig {
                         .failureHandler(oAuth2FailureHandler));
 
         return http.build();
+    }
+
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration config = new CorsConfiguration();
+        config.setAllowedOriginPatterns(List.of(allowedOrigins));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        config.setAllowedHeaders(List.of("*"));
+        config.setAllowCredentials(true);
+        config.setMaxAge(3600L);
+
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", config);
+        return source;
     }
 
     @Bean
