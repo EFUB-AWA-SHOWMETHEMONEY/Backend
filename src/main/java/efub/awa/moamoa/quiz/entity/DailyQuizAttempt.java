@@ -6,6 +6,7 @@ import jakarta.persistence.*;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 import lombok.AccessLevel;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
@@ -35,4 +36,10 @@ public class DailyQuizAttempt extends BaseEntity {
     @Column(name = "is_correct", nullable = false)
     private boolean isCorrect;
 
+    @Builder
+    private DailyQuizAttempt(DailyQuiz quiz, Member member, boolean isCorrect) {
+        this.quiz = quiz;
+        this.member = member;
+        this.isCorrect = isCorrect;
+    }
 }

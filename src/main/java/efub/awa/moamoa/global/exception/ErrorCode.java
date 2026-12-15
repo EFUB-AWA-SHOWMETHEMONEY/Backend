@@ -43,6 +43,10 @@ public enum ErrorCode {
     //Attendance
     ALREADY_RECEIVED_REWARD(409, "이미 오늘의 보상을 받았습니다."),
 
+    //Quiz
+    QUIZ_NOT_FOUND(404, "존재하지 않는 퀴즈입니다."),
+    QUIZ_ALREADY_SOLVED(409, "이미 정답을 제출했습니다."),
+
     //Websocket
     INVALID_STOMP_DESTINATION(400, "잘못된 STOMP 도착지입니다"),
 
