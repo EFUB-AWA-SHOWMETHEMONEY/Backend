@@ -6,6 +6,7 @@ import efub.awa.moamoa.global.security.JwtProvider;
 import efub.awa.moamoa.global.security.oauth2.CustomOAuth2UserService;
 import efub.awa.moamoa.global.security.oauth2.OAuth2AuthenticationFailureHandler;
 import efub.awa.moamoa.global.security.oauth2.OAuth2AuthenticationSuccessHandler;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -25,6 +26,9 @@ import java.util.List;
 @EnableWebSecurity
 public class SecurityConfig {
 
+    @Value("${app.websocket.allowed-origins}")
+    private String[] allowedOrigins;
+
     //인증이 필요한 API(로그아웃)만 막고 나머지는 열어 둠 (다른 도메인 API의 인증 적용은 협의 후 수정)
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http,
@@ -32,9 +36,10 @@ public class SecurityConfig {
                                            JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint,
                                            CustomOAuth2UserService customOAuth2UserService,
                                            OAuth2AuthenticationSuccessHandler oAuth2SuccessHandler,
-                                           OAuth2AuthenticationFailureHandler oAuth2FailureHandler) throws Exception {
+                                           OAuth2AuthenticationFailureHandler oAuth2FailureHandler, CorsConfigurationSource corsConfigurationSource) throws Exception {
         http
-                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+
+                .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/", "/ws/**",
@@ -55,19 +60,15 @@ public class SecurityConfig {
         return http.build();
     }
 
-    //CORS: 프론트(Vercel 배포 주소, 로컬 개발 주소)에서 오는 요청만 허용한다.
-    //allowCredentials(true)이므로 origin에 "*"는 쓸 수 없고, 주소는 끝에 /를 붙이지 않고 정확히 적어야 한다.
+    //CORS: 허용 출처는 WebSocket과 같은 설정(app.websocket.allowed-origins, 환경변수 WS_ALLOWED_ORIGINS)을 쓴다.
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(List.of(
-                "https://moamoa-moamoa.vercel.app",
-                "http://localhost:5173",
-                "http://localhost:3000"));
+        config.setAllowedOriginPatterns(List.of(allowedOrigins));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
-        config.setExposedHeaders(List.of("Authorization"));
         config.setAllowCredentials(true);
+        config.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);

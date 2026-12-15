@@ -1,0 +1,69 @@
+name: Deploy
+on:
+  push:
+    branches: [deploy]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+    inputs:
+      rollback_tag:
+        description: '롤백할 이미지 태그(커밋 SHA). 비우면 새로 빌드'
+        required: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: ${{ secrets.DOCKER_USERNAME }}/moamoa-backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Docker Hub login
+        if: ${{ !inputs.rollback_tag }}
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_TOKEN }}
+
+      - name: Build & push
+        if: ${{ !inputs.rollback_tag }}
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ github.sha }}
+
+      - name: SSH 준비
+        run: |
+          install -m 700 -d ~/.ssh
+          echo "${{ secrets.EC2_SSH_KEY }}" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -H ${{ secrets.EC2_HOST }} >> ~/.ssh/known_hosts
+
+      - name: 배포 파일 복사
+        run: |
+          ssh -i ~/.ssh/id_deploy ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} 'mkdir -p ~/moamoa'
+          scp -i ~/.ssh/id_deploy deploy/docker-compose.prod.yml deploy/Caddyfile deploy/deploy.sh \
+            ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}:~/moamoa/
+
+      - name: 배포 실행(시크릿은 stdin으로만 전달)
+        run: |
+          TAG="${{ inputs.rollback_tag || github.sha }}"
+          ssh -i ~/.ssh/id_deploy ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} \
+            'chmod +x ~/moamoa/deploy.sh && ~/moamoa/deploy.sh' <<EOF
+          IMAGE_TAG=$TAG
+          DOCKER_USERNAME=${{ secrets.DOCKER_USERNAME }}
+          DOCKER_TOKEN=${{ secrets.DOCKER_TOKEN }}
+          DOMAIN=${{ secrets.DOMAIN }}
+          DB_HOST=${{ secrets.DB_HOST }}
+          DB_PORT=${{ secrets.DB_PORT }}
+          DB_NAME=${{ secrets.DB_NAME }}
+          DB_USERNAME=${{ secrets.DB_USERNAME }}
+          DB_PASSWORD=${{ secrets.DB_PASSWORD }}
+          REDIS_PASSWORD=${{ secrets.REDIS_PASSWORD }}
+          JWT_SECRET=${{ secrets.JWT_SECRET }}
+          KAKAO_CLIENT_ID=${{ secrets.KAKAO_CLIENT_ID }}
+          KAKAO_CLIENT_SECRET=${{ secrets.KAKAO_CLIENT_SECRET }}
+          FRONTEND_BASE_URL=${{ secrets.FRONTEND_BASE_URL }}
+          WS_ALLOWED_ORIGINS=${{ secrets.WS_ALLOWED_ORIGINS }}
+          EOF
