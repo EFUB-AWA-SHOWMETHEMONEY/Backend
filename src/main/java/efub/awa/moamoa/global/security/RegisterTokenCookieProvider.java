@@ -1,6 +1,7 @@
 package efub.awa.moamoa.global.security;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Component;
 
@@ -17,11 +18,18 @@ public class RegisterTokenCookieProvider {
 
     private final JwtProvider jwtProvider;
 
+    //쿠키 전송 정책은 프로파일별 설정(app.cookie.*)을 따른다. (RefreshTokenCookieProvider와 동일)
+    @Value("${app.cookie.same-site}")
+    private String sameSite;
+
+    @Value("${app.cookie.secure}")
+    private boolean secure;
+
     public ResponseCookie create(String registerToken) {
         return ResponseCookie.from(COOKIE_NAME, registerToken)
                 .httpOnly(true)
-                .secure(true)
-                .sameSite("Strict")
+                .secure(secure)
+                .sameSite(sameSite)
                 .path(COOKIE_PATH)
                 .maxAge(Duration.ofSeconds(jwtProvider.getRegisterTokenExpirationSeconds()))
                 .build();
@@ -31,8 +39,8 @@ public class RegisterTokenCookieProvider {
     public ResponseCookie expire() {
         return ResponseCookie.from(COOKIE_NAME, "")
                 .httpOnly(true)
-                .secure(true)
-                .sameSite("Strict")
+                .secure(secure)
+                .sameSite(sameSite)
                 .path(COOKIE_PATH)
                 .maxAge(Duration.ZERO)
                 .build();

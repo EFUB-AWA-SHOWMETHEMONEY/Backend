@@ -2,6 +2,7 @@ package efub.awa.moamoa.global.exception;
 
 import efub.awa.moamoa.global.common.response.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.PessimisticLockingFailureException;
@@ -48,6 +49,19 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 .collect(Collectors.joining(", "));
 
         return ResponseEntity.status(status).body(ApiResponse.fail(ErrorCode.BAD_REQUEST, message));
+    }
+
+    //@Validated 파라미터(@RequestParam, @PathVariable 등) 검증 실패 -> 400
+    @ExceptionHandler(ConstraintViolationException.class)
+    protected ResponseEntity<ApiResponse<Void>> handleConstraintViolation(ConstraintViolationException e,
+                                                                          HttpServletRequest request) {
+        String message = e.getConstraintViolations().stream()
+                .map(v -> v.getPropertyPath() + ": " + v.getMessage())
+                .collect(Collectors.joining(", "));
+        log.warn("파라미터 검증 실패: {}, requestURI-{}", message, request.getRequestURI());
+
+        return ResponseEntity.status(ErrorCode.BAD_REQUEST.getStatus())
+                .body(ApiResponse.fail(ErrorCode.BAD_REQUEST, message));
     }
 
     //락 실패/데드락

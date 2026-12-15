@@ -35,5 +35,15 @@ app:
     signup-path: /signup/social
     login-failure-path: /login
 
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+
+  cookie:
+    # 인증 쿠키(refreshToken/registerToken) 전송 정책.
+    # 로컬(localhost, http, 동일 사이트)은 Lax/비보안이면 충분하고,
+    # 프론트와 도메인이 다른 HTTPS 배포에서는 prod 프로파일에서 None/보안으로 올린다.
+    same-site: ${COOKIE_SAME_SITE:Lax}
+    secure: ${COOKIE_SECURE:false}
+
   websocket:
     allowed-origins: ${WS_ALLOWED_ORIGINS}

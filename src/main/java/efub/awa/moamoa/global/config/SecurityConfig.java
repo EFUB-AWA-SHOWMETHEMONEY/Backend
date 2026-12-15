@@ -26,8 +26,8 @@ import java.util.List;
 @EnableWebSecurity
 public class SecurityConfig {
 
-    @Value("${app.websocket.allowed-origins}")
-    private String[] allowedOrigins;
+    @Value("${app.cors.allowed-origins}")
+    private String[] corsAllowedOrigins;
 
     //인증이 필요한 API(로그아웃)만 막고 나머지는 열어 둠 (다른 도메인 API의 인증 적용은 협의 후 수정)
     @Bean
@@ -38,7 +38,6 @@ public class SecurityConfig {
                                            OAuth2AuthenticationSuccessHandler oAuth2SuccessHandler,
                                            OAuth2AuthenticationFailureHandler oAuth2FailureHandler, CorsConfigurationSource corsConfigurationSource) throws Exception {
         http
-
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
@@ -60,11 +59,11 @@ public class SecurityConfig {
         return http.build();
     }
 
-    //CORS: 허용 출처는 WebSocket과 같은 설정(app.websocket.allowed-origins, 환경변수 WS_ALLOWED_ORIGINS)을 쓴다.
+    //CORS: 허용 출처는 app.cors.allowed-origins(환경변수 CORS_ALLOWED_ORIGINS)로 관리한다.
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOriginPatterns(List.of(allowedOrigins));
+        config.setAllowedOriginPatterns(List.of(corsAllowedOrigins));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);
