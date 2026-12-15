@@ -8,6 +8,7 @@ import efub.awa.moamoa.auction.policy.AuctionPolicy;
 import efub.awa.moamoa.auction.repository.AuctionEntryListRepository;
 import efub.awa.moamoa.auction.repository.AuctionRepository;
 import efub.awa.moamoa.auction.repository.PublicBidRepository;
+import efub.awa.moamoa.auction.support.AuctionNotificationMessages;
 import efub.awa.moamoa.balance.enums.BalanceChangeType;
 import efub.awa.moamoa.balance.enums.ReferenceType;
 import efub.awa.moamoa.balance.service.BalanceService;
@@ -15,6 +16,8 @@ import efub.awa.moamoa.global.exception.CustomException;
 import efub.awa.moamoa.global.exception.ErrorCode;
 import efub.awa.moamoa.item.service.InventoryService;
 import efub.awa.moamoa.member.entity.Member;
+import efub.awa.moamoa.notification.enums.NotificationType;
+import efub.awa.moamoa.notification.event.NotificationEvent;
 import efub.awa.moamoa.websocket.auction.entity.AuctionParticipantState;
 import efub.awa.moamoa.websocket.auction.repository.AuctionParticipantRegistry;
 import jakarta.persistence.OptimisticLockException;
@@ -135,6 +138,11 @@ public class AuctionTransitionService {
         inventoryService.grantAuctionItem(winner, auction.getInventory().getItem());
         eventPublisher.publishEvent(new AuctionClosedEvent(auction.getId(), winner.getId(), finalPrice));
 
+        //낙찰자와 판매자에게 알림 (트랜잭션이 커밋된 뒤 알림 도메인이 저장한다)
+        String itemName = auction.getInventory().getItem().getName();
+        publishNotification(winner.getId(), AuctionNotificationMessages.won(itemName));
+        publishNotification(seller.getId(), AuctionNotificationMessages.sold(itemName, finalPrice));
+
         log.info("경매 낙찰 - auctionId: {}, winnerId: {}, finalPrice: {}", auction.getId(), winner.getId(), finalPrice);
         return AuctionTransitionResult.of(auction, winner.getId(), finalPrice);
     }
@@ -167,7 +175,19 @@ public class AuctionTransitionService {
         inventoryService.restoreForAuction(auction.getInventory().getId());
         eventPublisher.publishEvent(new AuctionClosedEvent(auction.getId(), null, null));
 
+        //판매자에게 유찰 알림 (인원 미달, 낙찰자 없음 모두). 등록자가 없으면 알릴 사람이 없으므로 건너뛴다.
+        Member seller = auction.getAuctionOwner();
+        if (seller != null) {
+            publishNotification(seller.getId(),
+                    AuctionNotificationMessages.failed(auction.getInventory().getItem().getName()));
+        }
+
         return AuctionTransitionResult.of(auction, null, null);
+    }
+
+    //알림 생성 이벤트 발행 (트랜잭션이 커밋된 뒤 알림 도메인이 저장하고, 롤백되면 저장하지 않는다)
+    private void publishNotification(Long memberId, String content) {
+        eventPublisher.publishEvent(new NotificationEvent(memberId, NotificationType.AUCTION, content));
     }
 
     //경매 상태를 가장 먼저 DB에 반영(flush)해서 낙관적 락(version) 충돌을 이후의 돈/아이템 처리보다 앞에서 감지한다.

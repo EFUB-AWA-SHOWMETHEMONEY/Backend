@@ -17,6 +17,8 @@ import efub.awa.moamoa.item.entity.Inventory;
 import efub.awa.moamoa.item.entity.Item;
 import efub.awa.moamoa.item.service.InventoryService;
 import efub.awa.moamoa.member.entity.Member;
+import efub.awa.moamoa.notification.enums.NotificationType;
+import efub.awa.moamoa.notification.event.NotificationEvent;
 import efub.awa.moamoa.websocket.auction.entity.AuctionParticipantState;
 import efub.awa.moamoa.websocket.auction.repository.AuctionParticipantRegistry;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,6 +45,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -85,6 +88,7 @@ class AuctionTransitionServiceTest {
         winner = mock(Member.class);
         when(winner.getId()).thenReturn(WINNER);
         item = mock(Item.class);
+        when(item.getName()).thenReturn("밀짚모자");   // 알림 문구에 쓰는 아이템 이름
 
         when(auctionRepository.saveAndFlush(any(Auction.class))).then(returnsFirstArg());
         when(publicBidRepository.findLastBidTime(AUCTION)).thenReturn(Optional.empty());
@@ -252,9 +256,9 @@ class AuctionTransitionServiceTest {
         assertThat(auction.getStatus()).isEqualTo(AuctionStatus.FAILED);
         verify(inventoryService).restoreForAuction(INVENTORY);
 
-        ArgumentCaptor<AuctionClosedEvent> captor = ArgumentCaptor.forClass(AuctionClosedEvent.class);
-        verify(eventPublisher).publishEvent(captor.capture());
-        assertThat(captor.getValue()).isEqualTo(new AuctionClosedEvent(AUCTION, null, null));
+        verify(eventPublisher).publishEvent(new AuctionClosedEvent(AUCTION, null, null));
+        verify(eventPublisher).publishEvent(new NotificationEvent(SELLER, NotificationType.AUCTION,
+                "밀짚모자 경매가 유찰되어 아이템이 반환되었습니다."));
         verifyNoInteractions(balanceService);
     }
 
@@ -306,6 +310,8 @@ class AuctionTransitionServiceTest {
         assertThat(auction.getFinalPrice()).isNull();
         verify(inventoryService).restoreForAuction(INVENTORY);
         verify(eventPublisher).publishEvent(new AuctionClosedEvent(AUCTION, null, null));
+        verify(eventPublisher).publishEvent(new NotificationEvent(SELLER, NotificationType.AUCTION,
+                "밀짚모자 경매가 유찰되어 아이템이 반환되었습니다."));
         verifyNoInteractions(balanceService);
         verify(inventoryService, never()).grantAuctionItem(any(), any());
     }
@@ -370,6 +376,31 @@ class AuctionTransitionServiceTest {
         verifyNoInteractions(balanceService);
         verifyNoInteractions(eventPublisher);
         verify(inventoryService, never()).grantAuctionItem(any(), any());
+    }
+
+    @Test
+    @DisplayName("OPEN PUBLIC: 낙찰되면 낙찰자와 판매자에게 알림 이벤트를 발행한다")
+    void publicCloseNotifiesWinnerAndSeller() {
+        Auction auction = openAuction(AuctionType.PUBLIC, -1);
+        withBidder(auction);
+
+        service.transition(AUCTION);
+
+        verify(eventPublisher).publishEvent(new NotificationEvent(WINNER, NotificationType.AUCTION,
+                "밀짚모자 경매에서 낙찰되었습니다!"));
+        verify(eventPublisher).publishEvent(new NotificationEvent(SELLER, NotificationType.AUCTION,
+                "밀짚모자이(가) 5,000원에 낙찰되었습니다."));
+        verify(eventPublisher, times(2)).publishEvent(any(NotificationEvent.class));
+    }
+
+    @Test
+    @DisplayName("OPEN PUBLIC: 낙찰자가 없어 유찰되면 판매자에게만 알림 이벤트를 발행한다")
+    void publicFailNotifiesSellerOnly() {
+        openAuction(AuctionType.PUBLIC, -1);
+
+        service.transition(AUCTION);
+
+        verify(eventPublisher, times(1)).publishEvent(any(NotificationEvent.class));
     }
 
     // ---------- OPEN (PRIVATE) ----------

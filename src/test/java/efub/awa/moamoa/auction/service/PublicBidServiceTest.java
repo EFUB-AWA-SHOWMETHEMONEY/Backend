@@ -16,8 +16,11 @@ import efub.awa.moamoa.balance.service.BalanceService;
 import efub.awa.moamoa.global.exception.CustomException;
 import efub.awa.moamoa.global.exception.ErrorCode;
 import efub.awa.moamoa.item.entity.Inventory;
+import efub.awa.moamoa.item.entity.Item;
 import efub.awa.moamoa.member.entity.Member;
 import efub.awa.moamoa.member.repository.MemberRepository;
+import efub.awa.moamoa.notification.enums.NotificationType;
+import efub.awa.moamoa.notification.event.NotificationEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -38,6 +41,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -96,7 +100,7 @@ class PublicBidServiceTest {
     //OPEN 경매. openStartTime은 현재 시각 기준 openedMinutesAgo분 전, commitDeadline은 그로부터 10분 뒤
     private Auction openAuction(AuctionType type, long openedMinutesAgo) {
         Auction auction = Auction.builder()
-                .inventory(mock(Inventory.class))
+                .inventory(inventoryWithItem())
                 .auctionOwner(mock(Member.class))
                 .type(type)
                 .startPrice(START_PRICE)
@@ -109,6 +113,15 @@ class PublicBidServiceTest {
         when(auctionRepository.findByIdForUpdate(AUCTION)).thenReturn(Optional.of(auction));
         when(auctionRepository.findById(AUCTION)).thenReturn(Optional.of(auction));   // 최고 입찰 조회는 락 없이 조회
         return auction;
+    }
+
+    //알림 문구에 쓰는 아이템 이름을 가진 인벤토리
+    private Inventory inventoryWithItem() {
+        Item item = mock(Item.class);
+        when(item.getName()).thenReturn("밀짚모자");
+        Inventory inventory = mock(Inventory.class);
+        when(inventory.getItem()).thenReturn(item);
+        return inventory;
     }
 
     private Auction openPublic() {
@@ -285,10 +298,10 @@ class PublicBidServiceTest {
         assertThat(response.currentPrice()).isEqualTo(START_PRICE);
         assertThat(response.commitDeadline()).isEqualTo(deadline);
 
-        ArgumentCaptor<BidPlacedEvent> captor = ArgumentCaptor.forClass(BidPlacedEvent.class);
-        verify(eventPublisher).publishEvent(captor.capture());
-        assertThat(captor.getValue()).isEqualTo(new BidPlacedEvent(AUCTION, BIDDER, "입찰자", START_PRICE,
+        verify(eventPublisher).publishEvent(new BidPlacedEvent(AUCTION, BIDDER, "입찰자", START_PRICE,
                 deadline.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()));
+        //첫 입찰은 밀려난 입찰자가 없으므로 알림 이벤트를 발행하지 않는다.
+        verify(eventPublisher, never()).publishEvent(any(NotificationEvent.class));
     }
 
     @Test
@@ -304,6 +317,19 @@ class PublicBidServiceTest {
         order.verify(balanceService).deposit(PREVIOUS, 2000L, BalanceChangeType.AUCTION_BID_REFUND, ReferenceType.AUCTION, AUCTION);
         assertThat(auction.getCurrentBidder()).isEqualTo(bidder);
         assertThat(auction.getCurrentPrice()).isEqualTo(3000L);
+    }
+
+    @Test
+    @DisplayName("이전 최고 입찰자에게만 입찰가 밀림 알림 이벤트를 발행한다 (반환 금액은 이전 현재가)")
+    void notifyOutbidPreviousBidder() {
+        Auction auction = openPublic();
+        withPreviousBid(auction, previous, 2000L, 5);
+
+        service.placeBid(BIDDER, AUCTION, bid(3000));
+
+        verify(eventPublisher).publishEvent(new NotificationEvent(PREVIOUS, NotificationType.AUCTION,
+                "밀짚모자 경매에 더 높은 입찰이 들어와 입찰금 2,000원이 반환되었습니다."));
+        verify(eventPublisher, times(1)).publishEvent(any(NotificationEvent.class));
     }
 
     @Test

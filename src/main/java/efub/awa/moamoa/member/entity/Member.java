@@ -66,6 +66,11 @@ public class Member extends BaseEntity {
         }
     }
 
+    //알림 수신 여부(배지 표시 여부) 변경. 같은 값으로 다시 변경해도 문제없다.
+    public void updateAlarm(boolean alarm) {
+        this.alarm = alarm;
+    }
+
     //Member의 withdraw/deposit의 파라미터는 항상 양수
     public Long withdraw(Long amount) {
         validateBalance(amount);

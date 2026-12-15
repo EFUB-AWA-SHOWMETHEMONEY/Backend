@@ -10,6 +10,7 @@ public record MemberInfoResponse(
         String name,
         String nickname,
         Integer age,
+        boolean alarm,
         List<EquippedItemResponse> equippedItemList
 ) {
     public static MemberInfoResponse of(Member member, List<EquippedItemResponse> equippedItemList) {
@@ -18,6 +19,7 @@ public record MemberInfoResponse(
                 member.getName(),
                 member.getNickname(),
                 member.getAge(),
+                member.isAlarm(),
                 equippedItemList
         );
     }
