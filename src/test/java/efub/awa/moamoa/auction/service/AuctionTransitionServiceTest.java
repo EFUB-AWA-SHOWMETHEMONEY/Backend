@@ -233,10 +233,10 @@ class AuctionTransitionServiceTest {
     }
 
     @Test
-    @DisplayName("READY: 대기 시간이 지났고 최소 인원(5명)이면 OPEN")
+    @DisplayName("READY: 대기 시간이 지났고 최소 인원(1명)이면 OPEN")
     void readyDeadlinePassedWithMinParticipantsOpens() {
         Auction auction = readyAuction(AuctionType.PUBLIC, -1);
-        fillRoom(5);
+        fillRoom(1);
 
         AuctionTransitionResult result = service.transition(AUCTION);
 
@@ -245,10 +245,9 @@ class AuctionTransitionServiceTest {
     }
 
     @Test
-    @DisplayName("READY: 대기 시간이 지났고 인원이 4명이면 FAILED, 판매자 수량 복구, 종료 이벤트(낙찰자 없음) 발행")
+    @DisplayName("READY: 대기 시간이 지났고 입장자가 없으면(0명) FAILED, 판매자 수량 복구, 종료 이벤트(낙찰자 없음) 발행")
     void readyDeadlinePassedBelowMinFails() {
         Auction auction = readyAuction(AuctionType.PUBLIC, -1);
-        fillRoom(4);
 
         AuctionTransitionResult result = service.transition(AUCTION);
 
@@ -260,17 +259,6 @@ class AuctionTransitionServiceTest {
         verify(eventPublisher).publishEvent(new NotificationEvent(SELLER, NotificationType.AUCTION,
                 "밀짚모자 경매가 유찰되어 아이템이 반환되었습니다."));
         verifyNoInteractions(balanceService);
-    }
-
-    @Test
-    @DisplayName("READY: 대기 시간이 지났고 입장자가 없어도 FAILED")
-    void readyDeadlinePassedEmptyRoomFails() {
-        readyAuction(AuctionType.PUBLIC, -1);
-
-        AuctionTransitionResult result = service.transition(AUCTION);
-
-        assertThat(result.status()).isEqualTo(AuctionStatus.FAILED);
-        verify(inventoryService).restoreForAuction(INVENTORY);
     }
 
     // ---------- OPEN (PUBLIC) ----------

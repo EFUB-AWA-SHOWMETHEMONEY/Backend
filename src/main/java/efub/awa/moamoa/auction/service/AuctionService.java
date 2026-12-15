@@ -59,7 +59,7 @@ public class AuctionService {
                 .startPrice(request.startPrice())
                 .readyStartTime(request.readyStartTime())
                 .maxParticipants(AuctionPolicy.MAX_PARTICIPANTS)
-                .entryDeadline(request.readyStartTime().plusMinutes(AuctionPolicy.ENTRY_WAIT_MINUTES))
+                .entryDeadline(request.readyStartTime().plusSeconds(AuctionPolicy.ENTRY_WAIT_SECONDS))
                 .build();
         Auction saved = auctionRepository.save(auction);
 
